@@ -1,0 +1,191 @@
+import random
+
+from django.conf import settings
+from django.db import models
+
+from courses.utils import localized
+
+QUESTION_KINDS = [
+    ("single", "Выбор одного ответа"),
+    ("multiple", "Выбор нескольких ответов"),
+    ("output", "Что выведет код?"),
+    ("debug", "Найди ошибку в коде"),
+]
+
+
+class Stage(models.Model):
+    slug = models.SlugField("Слаг", max_length=80, unique=True)
+    order = models.PositiveIntegerField("Номер этапа", unique=True)
+    title_ru = models.CharField("Название (RU)", max_length=160)
+    title_ky = models.CharField("Название (KY)", max_length=160, blank=True)
+    description_ru = models.TextField("Краткое описание (RU)", blank=True)
+    description_ky = models.TextField("Краткое описание (KY)", blank=True)
+    icon = models.CharField("Иконка", max_length=8, default="◆")
+    lesson_ru = models.TextField("Урок (RU)", blank=True)
+    lesson_ky = models.TextField("Урок (KY)", blank=True)
+    code = models.TextField("Пример кода", blank=True)
+    output = models.TextField("Результат примера", blank=True)
+    pass_percent = models.PositiveIntegerField("Порог сдачи, %", default=80)
+    questions_per_attempt = models.PositiveIntegerField("Вопросов в попытке", default=20)
+    is_active = models.BooleanField("Активен", default=True)
+
+    class Meta:
+        ordering = ["order"]
+        verbose_name = "Этап"
+        verbose_name_plural = "Этапы"
+
+    def __str__(self):
+        return f"{self.order}. {self.title_ru}"
+
+    def title(self, lang="ru"):
+        return localized(self, "title", lang)
+
+    def description(self, lang="ru"):
+        return localized(self, "description", lang)
+
+    def lesson(self, lang="ru"):
+        return localized(self, "lesson", lang)
+
+
+class StageAssignment(models.Model):
+    stage = models.ForeignKey(
+        Stage, on_delete=models.CASCADE, related_name="assignments", verbose_name="Этап"
+    )
+    title_ru = models.CharField("Название (RU)", max_length=160)
+    title_ky = models.CharField("Название (KY)", max_length=160, blank=True)
+    description_ru = models.TextField("Условие (RU)", blank=True)
+    description_ky = models.TextField("Условие (KY)", blank=True)
+    hint_ru = models.TextField("Подсказка (RU)", blank=True)
+    hint_ky = models.TextField("Подсказка (KY)", blank=True)
+    answer_ru = models.TextField("Ответ (RU)", blank=True)
+    answer_ky = models.TextField("Ответ (KY)", blank=True)
+    order = models.PositiveIntegerField("Порядок", default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "Задание этапа"
+        verbose_name_plural = "Задания этапов"
+
+    def __str__(self):
+        return self.title_ru
+
+    def title(self, lang="ru"):
+        return localized(self, "title", lang)
+
+    def description(self, lang="ru"):
+        return localized(self, "description", lang)
+
+    def hint(self, lang="ru"):
+        return localized(self, "hint", lang)
+
+    def answer(self, lang="ru"):
+        return localized(self, "answer", lang)
+
+
+class StageQuestion(models.Model):
+    stage = models.ForeignKey(
+        Stage, on_delete=models.CASCADE, related_name="questions", verbose_name="Этап"
+    )
+    kind = models.CharField("Тип вопроса", max_length=16, choices=QUESTION_KINDS, default="single")
+    text_ru = models.TextField("Вопрос (RU)")
+    text_ky = models.TextField("Вопрос (KY)", blank=True)
+    code = models.TextField("Фрагмент кода", blank=True)
+    option_a_ru = models.CharField("A (RU)", max_length=300)
+    option_a_ky = models.CharField("A (KY)", max_length=300, blank=True)
+    option_b_ru = models.CharField("B (RU)", max_length=300)
+    option_b_ky = models.CharField("B (KY)", max_length=300, blank=True)
+    option_c_ru = models.CharField("C (RU)", max_length=300)
+    option_c_ky = models.CharField("C (KY)", max_length=300, blank=True)
+    option_d_ru = models.CharField("D (RU)", max_length=300)
+    option_d_ky = models.CharField("D (KY)", max_length=300, blank=True)
+    correct = models.CharField("Правильные ответы (abcd)", max_length=4, default="a")
+    explanation_ru = models.TextField("Пояснение (RU)", blank=True)
+    explanation_ky = models.TextField("Пояснение (KY)", blank=True)
+    topic = models.CharField("Тема", max_length=160, blank=True)
+    order = models.PositiveIntegerField("Порядок", default=0)
+    is_active = models.BooleanField("Активен", default=True)
+
+    class Meta:
+        ordering = ["order", "id"]
+        verbose_name = "Вопрос этапа"
+        verbose_name_plural = "Вопросы этапов"
+
+    def __str__(self):
+        return self.text_ru[:70]
+
+    def text(self, lang="ru"):
+        return localized(self, "text", lang)
+
+    def explanation(self, lang="ru"):
+        return localized(self, "explanation", lang)
+
+    def correct_keys(self):
+        return set(self.correct)
+
+    def snapshot(self, shuffle=False):
+        options = [
+            {"key": key, "ru": getattr(self, f"option_{key}_ru"),
+             "ky": getattr(self, f"option_{key}_ky")}
+            for key in "abcd"
+        ]
+        if shuffle:
+            random.SystemRandom().shuffle(options)
+        return {
+            "id": self.pk,
+            "kind": self.kind,
+            "text_ru": self.text_ru,
+            "text_ky": self.text_ky,
+            "code": self.code,
+            "options": options,
+            "correct": sorted(self.correct_keys()),
+            "explanation_ru": self.explanation_ru,
+            "explanation_ky": self.explanation_ky,
+            "topic": self.topic or self.stage.title_ru,
+        }
+
+
+class StudentProgress(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="stage_progress",
+        verbose_name="Ученик",
+    )
+    passed = models.JSONField("Пройденные этапы", default=list, blank=True)
+    best = models.JSONField("Лучшие результаты", default=dict, blank=True)
+    updated_at = models.DateTimeField("Обновлено", auto_now=True)
+
+    class Meta:
+        verbose_name = "Прогресс ученика"
+        verbose_name_plural = "Прогресс учеников"
+
+    def __str__(self):
+        return f"Прогресс: {self.user}"
+
+
+class StageResult(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="stage_results",
+        verbose_name="Ученик",
+    )
+    stage = models.ForeignKey(
+        Stage, on_delete=models.CASCADE, related_name="results", verbose_name="Этап"
+    )
+    score = models.PositiveIntegerField("Результат, %")
+    correct = models.PositiveIntegerField("Правильных ответов", default=0)
+    total = models.PositiveIntegerField("Всего вопросов", default=20)
+    passed = models.BooleanField("Этап сдан", default=False)
+    details = models.JSONField("Детали ответов", default=list, blank=True)
+    duration_seconds = models.PositiveIntegerField("Время, сек", null=True, blank=True)
+    is_practice = models.BooleanField("Тренировка", default=False)
+    created_at = models.DateTimeField("Дата попытки", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "Результат попытки"
+        verbose_name_plural = "Результаты попыток"
+
+    def __str__(self):
+        return f"{self.user} — {self.stage}: {self.score}%"

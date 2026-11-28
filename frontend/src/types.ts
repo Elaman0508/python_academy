@@ -1,0 +1,254 @@
+export type Lang = 'ru' | 'ky'
+
+export interface Badge {
+  name: string
+  hint: string
+  icon: string
+}
+
+export interface Gamification {
+  xp: number
+  level: number
+  level_name: string
+  level_xp: number
+  xp_to_next: number
+  level_progress: number
+  streak: number
+  badges: Badge[]
+}
+
+export interface User {
+  id: number | null
+  username: string
+  display_name: string
+  email: string
+  is_staff: boolean
+  is_authenticated: boolean
+}
+
+export interface Bootstrap {
+  user: User
+  gamification: Gamification
+  lang: Lang
+  site: {
+    title: string
+    tagline: string
+    total_stages: number
+  }
+}
+
+export interface StageSummary {
+  id: number
+  order: number
+  slug: string
+  title: string
+  title_ru: string
+  description: string
+  icon: string
+  status: 'passed' | 'locked' | 'in_progress' | 'available'
+  unlocked: boolean
+  passed: boolean
+  best: number | null
+  attempts: number
+  questions: number
+  pass_percent: number
+}
+
+export interface StagesResponse {
+  stages: StageSummary[]
+  progress: {
+    percent: number
+    passed: number
+    total: number
+    average: number
+    attempts: number
+    bank_total: number
+  }
+  lang: Lang
+  user: User
+  gamification: Gamification
+}
+
+export interface Assignment {
+  id: number
+  order: number
+  title: string
+  description: string
+  hint: string
+  answer: string
+}
+
+export interface ResultItem {
+  id: number
+  stage: string
+  stage_slug: string
+  score: number
+  passed: boolean
+  is_practice: boolean
+  duration_seconds: number | null
+  duration: string
+  created_at: string
+  username?: string | null
+}
+
+export interface WeakTopic {
+  topic: string
+  stage: string
+  stage_slug: string
+  attempts: number
+  correct: number
+  correct_rate: number
+}
+
+export interface StageDetail {
+  stage: StageSummary & {
+    lesson: string
+    code: string
+    output: string
+    questions_per_attempt: number
+  }
+  assignments: Assignment[]
+  results: ResultItem[]
+  next: { slug: string; title: string } | null
+  lang: Lang
+}
+
+export interface QuestionOption {
+  key: string
+  label: string
+}
+
+export interface Question {
+  id: number
+  kind: 'single' | 'multiple' | 'output' | 'debug'
+  text: string
+  code: string
+  options: QuestionOption[]
+  correct?: string[]
+  explanation?: string
+  selected?: string[]
+  is_correct?: boolean
+}
+
+export interface Attempt {
+  slug: string
+  title: string
+  pass_percent: number
+  mode?: 'full' | 'practice'
+  topic?: string
+  questions: Question[]
+}
+
+export interface TestResult {
+  score: number
+  correct: number
+  total: number
+  passed: boolean
+  is_practice: boolean
+  duration_seconds: number | null
+  duration: string
+  details: Question[]
+}
+
+export interface SubmitResponse {
+  result: TestResult
+  progress: { passed: number; total: number }
+  earned_xp: number
+  gamification: Gamification
+  next: { slug: string; title: string } | null
+}
+
+export interface ProgressResponse {
+  stages: (StageSummary & { last: { score: number; created_at: string } | null })[]
+  stats: {
+    percent: number
+    passed: number
+    total: number
+    average: number
+    attempts: number
+    bank_total: number
+  }
+  weak_topics: WeakTopic[]
+  recent: ResultItem[]
+  user: User
+  gamification: Gamification
+  lang: Lang
+}
+
+export interface AdminKpis {
+  students: number
+  new: number
+  active: number
+  stalled: number
+  completed: number
+  new_week: number
+  stages: number
+  attempts: number
+  pass_rate: number
+  average_score: number
+  average_duration: number
+  avg_progress: number
+}
+
+export interface StudentRow {
+  id: number
+  username: string
+  email: string
+  display_name: string
+  date_joined: string
+  status: string
+  status_label: string
+  passed_count: number
+  percent: number
+  average: number
+  attempts: number
+  passed_attempts: number
+  updated_at: string | null
+  last_attempt: {
+    stage: string
+    score: number
+    passed: boolean
+    created_at: string
+  } | null
+}
+
+export interface AdminAnalytics {
+  kpis: AdminKpis
+  activity: { label: string; count: number }[]
+  scores: { label: string; count: number }[]
+  stages: {
+    order: number
+    title: string
+    attempts: number
+    pass_rate: number
+    average: number
+    coverage: number
+  }[]
+  top: StudentRow[]
+  hard_questions: {
+    question_id: number
+    text: string
+    stage: string
+    attempts: number
+    correct: number
+    correct_rate: number
+  }[]
+  weak_topics: WeakTopic[]
+  recent: ResultItem[]
+  students: StudentRow[]
+  filters: { q: string; status: string }
+}
+
+export interface AdminStudentResponse {
+  student: StudentRow
+  stages: {
+    order: number
+    slug: string
+    title: string
+    passed: boolean
+    best: number | null
+    attempts: number
+  }[]
+  weak_topics: WeakTopic[]
+  results: ResultItem[]
+}

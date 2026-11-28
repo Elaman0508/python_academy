@@ -1,0 +1,270 @@
+import json
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import TestCase
+from django.urls import reverse
+
+from .models import Stage, StageAssignment, StageQuestion, StageResult, StudentProgress
+from .utils import SESSION_ATTEMPT_KEY, SESSION_PROGRESS_KEY
+
+
+class StageSiteTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_stages", "--reset", verbosity=0)
+        call_command("import_stage_questions", "--stage", "1", "--reset", verbosity=0)
+        call_command("import_stage_questions", "--stage", "2", "--reset", verbosity=0)
+
+    def test_stages_are_seeded(self):
+        self.assertEqual(Stage.objects.filter(is_active=True).count(), 13)
+        self.assertEqual(StageQuestion.objects.filter(stage__order=1).count(), 100)
+        self.assertEqual(StageQuestion.objects.filter(stage__order=2).count(), 100)
+        self.assertEqual(StageAssignment.objects.filter(stage__order=1).count(), 5)
+        self.assertEqual(StageAssignment.objects.filter(stage__order=2).count(), 5)
+
+    def test_spa_shell_is_served_without_django_templates(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<div id="root"></div>')
+        self.assertContains(response, "/assets/")
+        self.assertNotContains(response, "data-stage=")
+
+    def test_stages_api_returns_all_stages(self):
+        response = self.client.get(reverse("api_stages"))
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(len(data["stages"]), 13)
+        self.assertEqual(data["stages"][0]["status"], "available")
+        self.assertEqual(data["progress"]["total"], 13)
+        self.assertEqual(data["progress"]["bank_total"], 200)
+
+    def test_second_stage_is_locked_until_first_is_passed(self):
+        second = Stage.objects.get(order=2)
+        detail = self.client.get(reverse("api_stage_detail", args=[second.slug]))
+        self.assertTrue(detail.json()["stage"]["locked"])
+        start = self.client.post(reverse("api_stage_start", args=[second.slug]))
+        self.assertEqual(start.status_code, 403)
+        self.assertNotIn(SESSION_ATTEMPT_KEY, self.client.session)
+
+    def test_test_has_twenty_unique_questions(self):
+        first = Stage.objects.get(order=1)
+        response = self.client.post(reverse("api_stage_start", args=[first.slug]))
+        self.assertEqual(response.status_code, 200)
+        questions = response.json()["questions"]
+        self.assertEqual(len(questions), 20)
+        self.assertEqual(len({item["id"] for item in questions}), 20)
+        self.assertTrue(all(len(item["options"]) == 4 for item in questions))
+        self.assertTrue(all("correct" not in item for item in questions))
+
+    def test_current_attempt_returns_started_test(self):
+        first = Stage.objects.get(order=1)
+        started = self.client.post(reverse("api_stage_start", args=[first.slug]))
+        response = self.client.get(reverse("api_stage_attempt", args=[first.slug]))
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["attempt"]["mode"], "full")
+        self.assertEqual(len(data["attempt"]["questions"]), len(started.json()["questions"]))
+
+        self.answer(16)
+        finished = self.client.get(reverse("api_stage_attempt", args=[first.slug]))
+        self.assertEqual(finished.status_code, 200)
+        self.assertIsNone(finished.json()["attempt"])
+        self.assertIn("result", finished.json())
+
+    def test_threshold_80_percent(self):
+        first = Stage.objects.get(order=1)
+        self.client.post(reverse("api_stage_start", args=[first.slug]))
+        self.assertTrue(self.answer(16))
+        session = self.client.session
+        self.assertEqual(session[SESSION_PROGRESS_KEY]["best"]["1"], 80)
+        self.assertEqual(session[SESSION_PROGRESS_KEY]["passed"], [1])
+        second = Stage.objects.get(order=2)
+        detail = self.client.get(reverse("api_stage_detail", args=[second.slug]))
+        self.assertFalse(detail.json()["stage"]["locked"])
+
+    def test_fifteen_correct_answers_do_not_unlock_next_stage(self):
+        first = Stage.objects.get(order=1)
+        self.client.post(reverse("api_stage_start", args=[first.slug]))
+        self.assertFalse(self.answer(15))
+        self.assertEqual(self.client.session[SESSION_PROGRESS_KEY]["passed"], [])
+        second = Stage.objects.get(order=2)
+        detail = self.client.get(reverse("api_stage_detail", args=[second.slug]))
+        self.assertTrue(detail.json()["stage"]["locked"])
+
+    def test_second_attempt_uses_other_questions(self):
+        first = Stage.objects.get(order=1)
+        self.client.post(reverse("api_stage_start", args=[first.slug]))
+        seen = {item["id"] for item in self.client.session[SESSION_ATTEMPT_KEY]["questions"]}
+        self.answer(20)
+        self.client.post(reverse("api_stage_start", args=[first.slug]))
+        again = {item["id"] for item in self.client.session[SESSION_ATTEMPT_KEY]["questions"]}
+        self.assertFalse(seen & again)
+
+    def test_sync_progress_sanitizes_data(self):
+        response = self.client.post(
+            reverse("api_progress_sync"),
+            data='{"passed": [1, 99, "2"], "best": {"1": 95, "5": 500}}',
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            self.client.session[SESSION_PROGRESS_KEY],
+            {"passed": [1, 2], "best": {"1": 95}},
+        )
+
+    def test_authenticated_progress_and_result_are_saved(self):
+        user = get_user_model().objects.create_user(username="pupil", password="strong-pass-123")
+        self.client.force_login(user)
+        self.client.post(reverse("api_stage_start", args=[self._slug()]))
+        submitted = self.submit_answer(16)
+        self.assertTrue(submitted["result"]["passed"])
+        self.assertIsNotNone(submitted["result"]["duration_seconds"])
+        record = StudentProgress.objects.get(user=user)
+        self.assertEqual(record.passed, [1])
+        self.assertEqual(record.best["1"], 80)
+        results = StageResult.objects.filter(user=user, stage__order=1)
+        self.assertEqual(results.count(), 1)
+        self.assertEqual(len(results.first().details), 20)
+        self.assertEqual(results.first().duration_seconds, submitted["result"]["duration_seconds"])
+        self.assertTrue(all(row["topic"] for row in results.first().details))
+        response = self.client.get(reverse("api_progress"))
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["stats"]["passed"], 1)
+        self.assertEqual(data["stats"]["attempts"], 1)
+        self.assertEqual(data["weak_topics"][0]["attempts"], 20)
+        gamification = data["gamification"]
+        self.assertEqual(gamification["xp"], 490)
+        self.assertEqual(gamification["streak"], 1)
+        self.assertTrue(any(badge["name"] == "Первый тест" for badge in gamification["badges"]))
+
+    def test_practice_retry_does_not_change_progress_or_xp(self):
+        user = get_user_model().objects.create_user(username="trainer", password="strong-pass-123")
+        self.client.force_login(user)
+        stage = Stage.objects.get(order=1)
+        self.client.post(reverse("api_stage_start", args=[stage.slug]))
+        self.assertFalse(self.answer(5))
+
+        response = self.client.post(
+            reverse("api_stage_retry", args=[stage.slug]),
+            data=json.dumps({"topic": stage.title_ru}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["mode"], "practice")
+        self.assertGreaterEqual(len(response.json()["questions"]), 5)
+
+        submitted = self.submit_answer(20)
+        self.assertFalse(submitted["result"]["passed"])
+        self.assertTrue(submitted["result"]["is_practice"])
+        self.assertEqual(submitted["earned_xp"], 0)
+        self.assertEqual(StageResult.objects.filter(user=user).count(), 2)
+        self.assertTrue(StageResult.objects.filter(user=user, is_practice=True).exists())
+        progress = self.client.get(reverse("api_progress")).json()
+        self.assertEqual(progress["stats"]["attempts"], 1)
+        self.assertEqual(progress["stats"]["passed"], 0)
+        self.assertEqual(progress["gamification"]["xp"], 75)
+
+    def test_sync_keeps_best_saved_progress(self):
+        user = get_user_model().objects.create_user(username="syncer", password="strong-pass-123")
+        self.client.force_login(user)
+        url = reverse("api_progress_sync")
+        self.client.post(
+            url,
+            data='{"passed": [1], "best": {"1": 95}}',
+            content_type="application/json",
+        )
+        self.client.post(
+            url,
+            data='{"passed": [], "best": {}}',
+            content_type="application/json",
+        )
+        record = StudentProgress.objects.get(user=user)
+        self.assertEqual(record.passed, [1])
+        self.assertEqual(record.best["1"], 95)
+
+    def test_admin_api_is_available_for_staff_only(self):
+        pupil = get_user_model().objects.create_user(username="report-pupil", password="strong-pass-123")
+        student = get_user_model().objects.create_user(username="report-student", password="strong-pass-123")
+        staff = get_user_model().objects.create_user(
+            username="report-staff", password="strong-pass-123", is_staff=True
+        )
+        StudentProgress.objects.create(user=pupil, passed=[1, 2], best={"1": 100, "2": 85})
+        StageResult.objects.create(
+            user=pupil, stage=Stage.objects.get(order=1),
+            score=100, correct=20, total=20, passed=True, duration_seconds=300,
+            details=[{
+                "question_id": 777,
+                "kind": "single",
+                "text_ru": "Сложный вопрос",
+                "text_ky": "",
+                "topic": "Тестовая тема",
+                "is_correct": False,
+                "selected": ["a"],
+                "correct": ["b"],
+            }],
+        )
+        self.client.force_login(student)
+        self.assertEqual(self.client.get(reverse("api_admin_analytics")).status_code, 403)
+
+        self.client.force_login(staff)
+        response = self.client.get(reverse("api_admin_analytics"))
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertTrue(any(row["username"] == "report-pupil" for row in data["students"]))
+        self.assertEqual(data["kpis"]["avg_progress"], 8)
+        self.assertEqual(data["kpis"]["students"], 2)
+        self.assertIn("activity", data)
+        self.assertIn("scores", data)
+        self.assertIn("stages", data)
+        self.assertEqual(data["hard_questions"][0]["question_id"], 777)
+        self.assertEqual(data["hard_questions"][0]["correct_rate"], 0)
+        self.assertEqual(data["weak_topics"][0]["topic"], "Тестовая тема")
+        self.assertEqual(data["kpis"]["average_duration"], 300)
+
+        filtered = self.client.get(reverse("api_admin_analytics") + "?status=new")
+        self.assertEqual(
+            [row["username"] for row in filtered.json()["students"]],
+            ["report-student"],
+        )
+
+        detail = self.client.get(reverse("api_admin_student", args=[pupil.pk]))
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.json()["student"]["username"], "report-pupil")
+        self.assertEqual(detail.json()["weak_topics"][0]["topic"], "Тестовая тема")
+        self.assertEqual(detail.json()["results"][0]["duration"], "5:00")
+
+        exported = self.client.get(reverse("api_admin_export"))
+        self.assertEqual(exported.status_code, 200)
+        self.assertIn("students-progress.csv", exported["Content-Disposition"])
+        csv_text = exported.content.decode("utf-8-sig")
+        self.assertIn("Среднее время, сек", csv_text)
+        self.assertIn("report-pupil", csv_text)
+
+    def answer(self, correct_count):
+        return self.submit_answer(correct_count)["result"]["passed"]
+
+    def submit_answer(self, correct_count):
+        attempt = self.client.session[SESSION_ATTEMPT_KEY]
+        answers = {}
+        for index, item in enumerate(attempt["questions"]):
+            question_id = str(item["id"])
+            if index < correct_count:
+                answers[question_id] = item["correct"]
+            else:
+                wrong = next(
+                    option["key"] for option in item["options"]
+                    if option["key"] not in item["correct"]
+                )
+                answers[question_id] = [wrong]
+        response = self.client.post(
+            reverse("api_stage_submit", args=[self._slug()]),
+            data=json.dumps({"answers": answers}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def _slug(self):
+        return Stage.objects.get(order=1).slug

@@ -1,0 +1,76 @@
+import type {
+  AdminAnalytics,
+  AdminStudentResponse,
+  Attempt,
+  Bootstrap,
+  Lang,
+  ProgressResponse,
+  StageDetail,
+  StagesResponse,
+  SubmitResponse,
+  User,
+} from './types'
+
+function getCookie(name: string): string {
+  const match = document.cookie.match(new RegExp(`(^| )${name}=([^;]+)`))
+  return match ? decodeURIComponent(match[2]) : ''
+}
+
+async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const response = await fetch(url, {
+    credentials: 'same-origin',
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRFToken': getCookie('csrftoken'),
+      ...(options.headers || {}),
+    },
+  })
+  if (!response.ok) {
+    let message = `Ошибка ${response.status}`
+    try {
+      const data = await response.json()
+      message = data.error || data.detail || message
+    } catch {
+      // ignore
+    }
+    throw new Error(message)
+  }
+  return response.json() as Promise<T>
+}
+
+const post = <T>(url: string, body?: unknown) =>
+  request<T>(url, { method: 'POST', body: JSON.stringify(body ?? {}) })
+
+export const api = {
+  bootstrap: () => request<Bootstrap>('/api/bootstrap/'),
+  login: (username: string, password: string) =>
+    post<{ user: User }>('/api/auth/login/', { username, password }),
+  logout: () => post<{ ok: boolean }>('/api/auth/logout/'),
+  setLang: (lang: Lang) => post<{ lang: Lang }>('/api/lang/', { lang }),
+  stages: () => request<StagesResponse>('/api/stages/'),
+  stage: (slug: string) => request<StageDetail>(`/api/stages/${slug}/`),
+  start: (slug: string) => post<Attempt>(`/api/stages/${slug}/start/`),
+  retry: (slug: string, topic: string) =>
+    post<Attempt>(`/api/stages/${slug}/retry/`, { topic }),
+  attempt: (slug: string) =>
+    request<{ attempt: Attempt | null; result?: unknown }>(`/api/stages/${slug}/attempt/`),
+  submit: (slug: string, answers: Record<string, string[]>) =>
+    post<SubmitResponse>(`/api/stages/${slug}/submit/`, { answers }),
+  progress: () => request<ProgressResponse>('/api/progress/'),
+  adminAnalytics: (params: { q?: string; status?: string } = {}) => {
+    const query = new URLSearchParams()
+    if (params.q) query.set('q', params.q)
+    if (params.status) query.set('status', params.status)
+    const suffix = query.toString()
+    return request<AdminAnalytics>(`/api/admin/analytics/${suffix ? `?${suffix}` : ''}`)
+  },
+  adminStudent: (id: number) => request<AdminStudentResponse>(`/api/admin/students/${id}/`),
+  exportUrl: (params: { q?: string; status?: string } = {}) => {
+    const query = new URLSearchParams()
+    if (params.q) query.set('q', params.q)
+    if (params.status) query.set('status', params.status)
+    const suffix = query.toString()
+    return `/api/admin/students/export/${suffix ? `?${suffix}` : ''}`
+  },
+}

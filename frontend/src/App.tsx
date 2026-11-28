@@ -1,0 +1,131 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { api } from './api'
+import type { Bootstrap, Gamification, Lang, User } from './types'
+import AdminPage from './pages/AdminPage'
+import AdminStudentPage from './pages/AdminStudentPage'
+import Layout from './pages/Layout'
+import LessonPage from './pages/LessonPage'
+import LoginPage from './pages/LoginPage'
+import MapPage from './pages/MapPage'
+import NotFound from './pages/NotFound'
+import ProgressPage from './pages/ProgressPage'
+import ResultPage from './pages/ResultPage'
+import TestPage from './pages/TestPage'
+
+interface AppContextValue {
+  user: User
+  gamification: Gamification
+  lang: Lang
+  loading: boolean
+  refresh: () => Promise<void>
+  login: (username: string, password: string) => Promise<User>
+  logout: () => Promise<void>
+  changeLang: (lang: Lang) => Promise<void>
+}
+
+const AppContext = createContext<AppContextValue | null>(null)
+
+const emptyUser: User = {
+  id: null,
+  username: '',
+  display_name: 'Гость',
+  email: '',
+  is_staff: false,
+  is_authenticated: false,
+}
+
+const emptyGamification: Gamification = {
+  xp: 0,
+  level: 1,
+  level_name: 'Новичок',
+  level_xp: 0,
+  xp_to_next: 500,
+  level_progress: 0,
+  streak: 0,
+  badges: [],
+}
+
+export function useApp() {
+  const value = useContext(AppContext)
+  if (!value) throw new Error('useApp must be used inside App')
+  return value
+}
+
+export default function App() {
+  const [boot, setBoot] = useState<Bootstrap | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  const refresh = useCallback(async () => {
+    try {
+      setBoot(await api.bootstrap())
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void refresh()
+  }, [refresh])
+
+  const login = useCallback(async (username: string, password: string) => {
+    const result = await api.login(username, password)
+    setBoot(await api.bootstrap())
+    setLoading(false)
+    return result.user
+  }, [])
+
+  const logout = useCallback(async () => {
+    await api.logout()
+    await refresh()
+  }, [refresh])
+
+  const changeLang = useCallback(async (lang: Lang) => {
+    const result = await api.setLang(lang)
+    setBoot((current) => (current ? { ...current, lang: result.lang } : current))
+  }, [])
+
+  const value = useMemo<AppContextValue>(() => ({
+    user: boot?.user ?? emptyUser,
+    gamification: boot?.gamification ?? emptyGamification,
+    lang: boot?.lang ?? 'ru',
+    loading,
+    refresh,
+    login,
+    logout,
+    changeLang,
+  }), [boot, loading, refresh, login, logout, changeLang])
+
+  if (loading) {
+    return (
+      <div className="boot-screen">
+        <div className="boot-orb" />
+        <p>Загружаем академию…</p>
+      </div>
+    )
+  }
+
+  return (
+    <AppContext.Provider value={value}>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<MapPage />} />
+          <Route path="login" element={<LoginPage />} />
+          <Route path="stage/:slug" element={<LessonPage />} />
+          <Route path="stage/:slug/test" element={<TestPage />} />
+          <Route path="stage/:slug/result" element={<ResultPage />} />
+          <Route path="progress" element={<ProgressPage />} />
+          <Route
+            path="admin"
+            element={value.user.is_staff ? <AdminPage /> : <Navigate to="/login" replace />}
+          />
+          <Route
+            path="admin/student/:id"
+            element={value.user.is_staff ? <AdminStudentPage /> : <Navigate to="/login" replace />}
+          />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Routes>
+    </AppContext.Provider>
+  )
+}

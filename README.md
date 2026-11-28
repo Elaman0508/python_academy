@@ -1,0 +1,248 @@
+# Python Академия
+
+Современное SPA на React + TypeScript с analytics-дашбордом на Recharts. Django
+используется только как JSON API и раздаёт собранный фронтенд. Django-шаблонов
+в интерфейсе нет.
+
+## Запуск
+
+```bash
+cd ~/Desktop/python-academy
+source .venv/bin/activate
+python manage.py migrate
+python manage.py seed_stages
+python manage.py import_stage_questions --stage 1 --reset
+python manage.py import_stage_questions --stage 2 --reset
+npm install --prefix frontend
+npm run build --prefix frontend
+python manage.py runserver
+```
+
+Откройте http://127.0.0.1:8000/ — готовый SPA-интерфейс.
+
+Для разработки фронтенда:
+
+```bash
+npm run dev --prefix frontend
+```
+
+Vite поднимается на http://localhost:5173/ и проксирует `/api` на Django.
+Проверка: `npm run build --prefix frontend`, `python manage.py check`,
+`python manage.py test`.
+
+Администратор: `demo-admin` / `Academy-Admin-2026!`. После входа доступен
+дашборд `/admin` и раздел «Аналитика» в боковом меню.
+
+## Деплой на PythonAnywhere Free
+
+Free-аккаунт подходит для демо: адрес будет `https://<username>.pythonanywhere.com`,
+свой домен недоступен, web app нужно продлевать раз в месяц, диск — 512 MB.
+Данные хранятся в `db.sqlite3` на диске аккаунта; делайте копию базы вручную.
+
+1. Локально соберите фронтенд и подготовьте архив без `.venv`, `node_modules`,
+   `db.sqlite3` и `.env`:
+
+   ```bash
+   npm ci --prefix frontend
+   npm run build --prefix frontend
+   ```
+
+2. На PythonAnywhere: **Web → Add a new web app → Manual Configuration → Python 3.10**.
+
+3. В Bash console:
+
+   ```bash
+   mkvirtualenv --python=/usr/bin/python3.10 academy-env
+   pip install -r requirements.txt
+   ```
+
+4. Загрузите код в `/home/<username>/python-academy` и создайте `.env` по
+   `.env.example`. Секрет можно сгенерировать командой:
+
+   ```bash
+   python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+   ```
+
+   Пример `.env`:
+
+   ```env
+   DJANGO_DEBUG=False
+   DJANGO_SECRET_KEY=your-generated-secret
+   DJANGO_ALLOWED_HOSTS=<username>.pythonanywhere.com
+   DJANGO_CSRF_TRUSTED_ORIGINS=https://<username>.pythonanywhere.com
+   ```
+
+5. В разделе **Web → Code → WSGI configuration file** укажите:
+
+   ```python
+   import os
+   import sys
+   from pathlib import Path
+
+   from dotenv import load_dotenv
+
+   project_dir = Path("/home/<username>/python-academy")
+   if str(project_dir) not in sys.path:
+       sys.path.insert(0, str(project_dir))
+   load_dotenv(project_dir / ".env")
+   os.environ["DJANGO_SETTINGS_MODULE"] = "academy.settings"
+
+   from django.core.wsgi import get_wsgi_application
+   application = get_wsgi_application()
+   ```
+
+6. В разделе **Web → Virtualenv** укажите `academy-env`. Дополнительно можно
+   добавить static mapping `/assets/` → `/home/<username>/python-academy/frontend/dist/assets`.
+
+7. В Bash console:
+
+   ```bash
+   cd ~/python-academy
+   set -a; source .env; set +a
+   python manage.py migrate
+   python manage.py seed_stages --reset
+   for n in $(seq 1 13); do python manage.py import_stage_questions --stage "$n" --reset; done
+   python manage.py createsuperuser
+   python manage.py check --deploy
+   python manage.py test --noinput
+   ```
+
+   Если демо-администратор уже есть, замените пароль: `python manage.py changepassword demo-admin`.
+
+8. Нажмите **Reload** и проверьте `/`, `/login`, `/admin`, `/api/bootstrap/`,
+   `/api/admin/analytics/`.
+
+Обслуживание: раз в месяц нажимайте **Run website for another month** в Web tab.
+Перед каждым деплоем и раз в неделю сохраняйте базу:
+
+```bash
+mkdir -p ~/backups
+cp ~/python-academy/db.sqlite3 ~/backups/db-$(date +%F).sqlite3
+```
+
+## Маршруты SPA
+
+```
+/                          карта 13 этапов
+/login                     вход
+/stage/<slug>/             урок и задания этапа
+/stage/<slug>/test/        тест на 20 вопросов
+/stage/<slug>/result/      результат с разбором
+/progress                  мой прогресс и динамика
+/admin                     аналитика, студенты, экспорт
+/admin/student/<id>/       профиль студента
+```
+
+Этап открывается после сдачи предыдущего на 80% (16 из 20). Прогресс хранится
+в сессии и в базе (`StudentProgress`, `StageResult`), поэтому не теряется при
+очистке браузера.
+
+Все 13 этапов заполнены уроками, заданиями и банками по 100 вопросов — всего
+1300 вопросов с RU/KY-текстами и объяснениями.
+
+## Геймификация
+
+- XP начисляются за правильные ответы, сдачу этапа и первое прохождение.
+- Каждые 500 XP дают новый уровень и звание.
+- Серия дней подряд хранится по датам попыток.
+- Значки выдаются за первый тест, сдачу этапа, серии 3/7 дней, половину пути
+  и завершение всех 13 этапов.
+
+## Время и слабые темы
+
+- Время попытки считается на сервере от старта теста до отправки ответов.
+- Длительность видна в результате, истории попыток, отчете студента и CSV.
+- Слабые темы считаются из сохраненных деталей ответов и показываются в
+  прогрессе и админке.
+- Кнопка «Повторить» запускает тренировку по ошибкам выбранной темы: без XP,
+  без разблокировки этапа и без влияния на основную статистику.
+
+## Админская аналитика
+
+Дашборд показывает:
+
+- KPI: студенты, активные, средний прогресс, проходимость, средний балл,
+  среднее время попытки;
+- активность по дням;
+- распределение баллов;
+- воронку прохождения этапов;
+- сложность вопросов и слабые темы по доле верных ответов;
+- топ студентов и последние попытки;
+- список студентов с поиском и фильтрами;
+- профиль студента с историей всех попыток;
+- экспорт сводки в CSV.
+
+## JSON API
+
+```
+GET  /api/bootstrap/              пользователь, язык, метаданные
+POST /api/auth/login/             вход
+POST /api/auth/logout/            выход
+POST /api/lang/                   RU/KY
+GET  /api/stages/                 карта этапов и прогресс
+GET  /api/stages/<slug>/          урок этапа
+POST /api/stages/<slug>/start/    старт теста
+POST /api/stages/<slug>/retry/    тренировка по слабой теме
+GET  /api/stages/<slug>/attempt/  текущая попытка
+POST /api/stages/<slug>/submit/   проверка ответов
+GET  /api/progress/               прогресс ученика
+POST /api/progress/sync/          синхронизация прогресса
+GET  /api/admin/analytics/        аналитика и список студентов
+GET  /api/admin/students/<id>/    профиль студента
+GET  /api/admin/students/export/  CSV
+```
+
+Все POST-запросы используют CSRF-токен из cookie `csrftoken`.
+
+## Структура проекта
+
+```
+frontend/
+  src/pages/          карта, урок, тест, результат, прогресс, логин, админка
+  src/api.ts          типизированный клиент JSON API + CSRF
+  src/types.ts        типы данных API
+  src/styles.css      единая дизайн-система
+  dist/               production-сборка, которую раздаёт Django
+stages/
+  api.py / api_urls.py  JSON API сайта и админки
+   analytics.py          метрики, списки студентов, CSV
+   gamification.py       XP, уровни, серии, значки
+   grading.py            проверка и сохранение попыток
+  models.py             этапы, вопросы, прогресс, результаты
+  utils.py              выбор 20 вопросов, блокировки, синхронизация
+  i18n.py               строки интерфейса RU/KY
+  data/stages.json      13 этапов: заголовки, уроки, задания
+  questions/stage_01.json … stage_13.json  13 банков по 100 вопросов
+  management/commands/  загрузка этапов и вопросов
+```
+
+## Банк вопросов
+
+Один вопрос в `stages/questions/stage_XX.json`:
+
+```json
+{
+  "kind": "single",
+  "q": "Что выведет print(\"Привет\")?",
+  "q_ky": "print(\"Салам\") эмнени чыгарат?",
+  "code": "print(\"Привет\")",
+  "a": "Привет",
+  "b": "print",
+  "c": "Ничего",
+  "d": "4",
+  "a_ky": "Салам",
+  "b_ky": "print",
+  "c_ky": "Эч нерсе",
+  "d_ky": "4",
+  "correct": "a",
+  "explain_ru": "print выводит строку без кавычек.",
+  "explain_ky": "print сапты кавычкасыз чыгарат.",
+  "topic": "Введение, print и комментарии"
+}
+```
+
+Поле `topic` необязательно: если его нет, импортер подставляет название этапа.
+
+Типы вопросов: `single`, `multiple`, `output`, `debug`.
+Порог сдачи: 80%. В попытке 20 случайных вопросов без повторов, пока банк не
+исчерпан.

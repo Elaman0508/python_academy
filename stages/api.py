@@ -1,0 +1,577 @@
+import json
+import random
+from datetime import datetime
+from functools import wraps
+
+from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.http import JsonResponse
+from django.middleware.csrf import get_token
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.views.decorators.http import require_http_methods
+
+from .analytics import (
+    analytics,
+    export_csv,
+    format_duration,
+    load_students,
+    serialize_result,
+    serialize_row,
+    build_rows,
+    topic_stats,
+)
+from .gamification import summarize_user, xp_for_attempt
+from .grading import complete_attempt, grade_attempt
+from .i18n import get_stage_lang
+from .models import Stage, StageQuestion, StageResult, StudentProgress
+from .utils import (
+    SESSION_ATTEMPT_KEY,
+    db_progress,
+    get_progress,
+    is_unlocked,
+    merge_progress,
+    pick_questions,
+    save_progress,
+)
+
+
+def json_body(request):
+    try:
+        data = json.loads(request.body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def local(obj, field, lang):
+    ky = getattr(obj, f"{field}_ky", "")
+    return ky if lang == "ky" and ky else getattr(obj, f"{field}_ru", "")
+
+
+def user_payload(user):
+    if not user.is_authenticated:
+        return {
+            "id": None,
+            "username": "",
+            "display_name": "Гость",
+            "email": "",
+            "is_staff": False,
+            "is_authenticated": False,
+        }
+    return {
+        "id": user.pk,
+        "username": user.username,
+        "display_name": user.get_full_name() or user.username,
+        "email": user.email,
+        "is_staff": user.is_staff,
+        "is_authenticated": True,
+    }
+
+
+def staff_required(view):
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not request.user.is_authenticated or not request.user.is_staff:
+            return JsonResponse({"error": "Только для администратора"}, status=403)
+        return view(request, *args, **kwargs)
+    return wrapped
+
+
+def auth_required(view):
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return JsonResponse({"error": "Нужно войти в аккаунт"}, status=401)
+        return view(request, *args, **kwargs)
+    return wrapped
+
+
+def serialize_question(item, lang, with_answer=False):
+    payload = {
+        "id": item["id"],
+        "kind": item["kind"],
+        "text": item["text_ky"] if lang == "ky" and item["text_ky"] else item["text_ru"],
+        "code": item["code"],
+        "options": [
+            {
+                "key": option["key"],
+                "label": option["ky"] if lang == "ky" and option["ky"] else option["ru"],
+            }
+            for option in item["options"]
+        ],
+    }
+    if with_answer:
+        payload["correct"] = item["correct"]
+        payload["explanation"] = (
+            item["explanation_ky"]
+            if lang == "ky" and item["explanation_ky"]
+            else item["explanation_ru"]
+        )
+    return payload
+
+
+@require_http_methods(["GET"])
+def bootstrap(request):
+    get_token(request)
+    total = Stage.objects.filter(is_active=True).count()
+    return JsonResponse({
+        "user": user_payload(request.user),
+        "gamification": summarize_user(request.user),
+        "lang": get_stage_lang(request),
+        "site": {
+            "title": "Python Academy",
+            "tagline": "13 этапов от первых строк кода до Django",
+            "total_stages": total,
+        },
+    })
+
+
+@require_http_methods(["POST"])
+def auth_login(request):
+    data = json_body(request) or {}
+    user = authenticate(
+        request,
+        username=data.get("username", "").strip(),
+        password=data.get("password", ""),
+    )
+    if user is None:
+        return JsonResponse({"error": "Неверный логин или пароль"}, status=400)
+    login(request, user)
+    get_token(request)
+    return JsonResponse({"user": user_payload(user)})
+
+
+@require_http_methods(["POST"])
+def auth_logout(request):
+    logout(request)
+    return JsonResponse({"ok": True})
+
+
+@require_http_methods(["POST"])
+def set_lang(request):
+    data = json_body(request) or {}
+    lang = data.get("lang")
+    if lang not in ("ru", "ky"):
+        return JsonResponse({"error": "Unsupported language"}, status=400)
+    request.session["lang"] = lang
+    request.session.modified = True
+    return JsonResponse({"lang": lang})
+
+
+def stage_summary(stage, progress, results_by_stage, lang):
+    passed = stage.order in progress["passed"]
+    best = progress["best"].get(str(stage.order))
+    attempts = len(results_by_stage.get(stage.pk, []))
+    if passed:
+        status = "passed"
+    elif not is_unlocked(progress, stage.order):
+        status = "locked"
+    elif attempts:
+        status = "in_progress"
+    else:
+        status = "available"
+    return {
+        "id": stage.pk,
+        "order": stage.order,
+        "slug": stage.slug,
+        "title": local(stage, "title", lang),
+        "title_ru": stage.title_ru,
+        "description": local(stage, "description", lang),
+        "icon": stage.icon,
+        "status": status,
+        "locked": not is_unlocked(progress, stage.order),
+        "unlocked": is_unlocked(progress, stage.order),
+        "passed": passed,
+        "best": best,
+        "attempts": attempts,
+        "questions": stage.questions.filter(is_active=True).count(),
+        "pass_percent": stage.pass_percent,
+    }
+
+
+@require_http_methods(["GET"])
+def stages(request):
+    lang = get_stage_lang(request)
+    stages_qs = list(Stage.objects.filter(is_active=True))
+    total = len(stages_qs)
+    progress = get_progress(request, total)
+    results_by_stage = {}
+    if request.user.is_authenticated:
+        for item in StageResult.objects.filter(user=request.user):
+            results_by_stage.setdefault(item.stage_id, []).append(item)
+    rows = [stage_summary(stage, progress, results_by_stage, lang) for stage in stages_qs]
+    scores = [row["best"] for row in rows if row["best"] is not None]
+    return JsonResponse({
+        "stages": rows,
+        "progress": {
+            "percent": round(len(progress["passed"]) / total * 100) if total else 0,
+            "passed": len(progress["passed"]),
+            "total": total,
+            "average": round(sum(scores) / len(scores)) if scores else 0,
+            "attempts": sum(len(items) for items in results_by_stage.values()),
+            "bank_total": sum(row["questions"] for row in rows),
+        },
+        "lang": lang,
+        "user": user_payload(request.user),
+        "gamification": summarize_user(request.user, len(progress["passed"])),
+    })
+
+
+@require_http_methods(["GET"])
+def stage_detail(request, slug):
+    stage = get_object_or_404(Stage, slug=slug, is_active=True)
+    lang = get_stage_lang(request)
+    stages_qs = list(Stage.objects.filter(is_active=True))
+    progress = get_progress(request, len(stages_qs))
+    results = []
+    if request.user.is_authenticated:
+        results = list(
+            StageResult.objects.filter(user=request.user, stage=stage)
+            .order_by("-created_at", "-id")
+        )
+    summary = stage_summary(stage, progress, {stage.pk: results}, lang)
+    assignments = [
+        {
+            "id": item.pk,
+            "order": item.order,
+            "title": local(item, "title", lang),
+            "description": local(item, "description", lang),
+            "hint": local(item, "hint", lang),
+            "answer": local(item, "answer", lang),
+        }
+        for item in stage.assignments.all()
+    ]
+    next_stage = next((row for row in stages_qs if row.order == stage.order + 1), None)
+    return JsonResponse({
+        "stage": {
+            **summary,
+            "lesson": local(stage, "lesson", lang),
+            "code": stage.code,
+            "output": stage.output,
+            "questions_per_attempt": stage.questions_per_attempt,
+        },
+        "assignments": assignments,
+        "results": [serialize_result(item) for item in results[:10]],
+        "next": (
+            {"slug": next_stage.slug, "title": local(next_stage, "title", lang)}
+            if next_stage else None
+        ),
+        "lang": lang,
+    })
+
+
+@require_http_methods(["POST"])
+def start_test(request, slug):
+    stage = get_object_or_404(Stage, slug=slug, is_active=True)
+    progress = get_progress(request, Stage.objects.filter(is_active=True).count())
+    if not is_unlocked(progress, stage.order):
+        return JsonResponse({"error": "Сначала пройдите предыдущий этап"}, status=403)
+    questions = pick_questions(request, stage)
+    if not questions:
+        return JsonResponse({"error": "В этом этапе нет вопросов"}, status=409)
+    request.session[SESSION_ATTEMPT_KEY] = {
+        "stage_id": stage.pk,
+        "slug": stage.slug,
+        "mode": "full",
+        "started_at": timezone.now().isoformat(),
+        "questions": questions,
+        "finished": False,
+    }
+    request.session.modified = True
+    lang = get_stage_lang(request)
+    return JsonResponse({
+        "slug": stage.slug,
+        "title": local(stage, "title", lang),
+        "pass_percent": stage.pass_percent,
+        "questions": [serialize_question(item, lang) for item in questions],
+    })
+
+
+@require_http_methods(["GET"])
+def current_attempt(request, slug):
+    attempt = request.session.get(SESSION_ATTEMPT_KEY)
+    if not attempt or attempt.get("slug") != slug:
+        return JsonResponse({"attempt": None})
+    stage = get_object_or_404(Stage, slug=slug, is_active=True)
+    lang = get_stage_lang(request)
+    if attempt.get("finished"):
+        result = request.session.get(f"stage_result_{stage.pk}")
+        return JsonResponse({"attempt": None, "result": result})
+    return JsonResponse({
+        "attempt": {
+            "slug": slug,
+            "title": local(stage, "title", lang),
+            "pass_percent": stage.pass_percent,
+            "mode": attempt.get("mode", "full"),
+            "topic": attempt.get("topic", ""),
+            "questions": [serialize_question(item, lang) for item in attempt["questions"]],
+        }
+    })
+
+
+@require_http_methods(["POST"])
+@auth_required
+def retry_test(request, slug):
+    stage = get_object_or_404(Stage, slug=slug, is_active=True)
+    data = json_body(request) or {}
+    topic = str(data.get("topic", "") or stage.title_ru).strip()
+    wrong_ids = []
+    seen = set()
+    results = StageResult.objects.filter(user=request.user, stage=stage).order_by("-created_at")
+    for result in results:
+        for row in result.details or []:
+            if row.get("topic") != topic or row.get("is_correct"):
+                continue
+            question_id = row.get("question_id")
+            if question_id and question_id not in seen:
+                seen.add(question_id)
+                wrong_ids.append(question_id)
+    wrong = list(
+        StageQuestion.objects.filter(stage=stage, is_active=True, pk__in=wrong_ids).order_by("order")
+    )
+    if not wrong:
+        return JsonResponse({"error": "По этой теме нет ошибок для повтора"}, status=409)
+    count = min(stage.questions_per_attempt, max(5, len(wrong)))
+    chosen = wrong[:count]
+    if len(chosen) < count:
+        excluded = [item.pk for item in chosen]
+        extras = list(
+            StageQuestion.objects.filter(stage=stage, is_active=True)
+            .exclude(pk__in=excluded)
+            .order_by("?")[:count - len(chosen)]
+        )
+        chosen.extend(extras)
+    questions = [item.snapshot(shuffle=True) for item in chosen]
+    random.SystemRandom().shuffle(questions)
+    request.session[SESSION_ATTEMPT_KEY] = {
+        "stage_id": stage.pk,
+        "slug": stage.slug,
+        "mode": "practice",
+        "topic": topic,
+        "started_at": timezone.now().isoformat(),
+        "questions": questions,
+        "finished": False,
+    }
+    request.session.modified = True
+    lang = get_stage_lang(request)
+    return JsonResponse({
+        "slug": stage.slug,
+        "title": local(stage, "title", lang),
+        "pass_percent": stage.pass_percent,
+        "mode": "practice",
+        "topic": topic,
+        "questions": [serialize_question(item, lang) for item in questions],
+    })
+
+
+@require_http_methods(["POST"])
+def submit_test(request, slug):
+    attempt = request.session.get(SESSION_ATTEMPT_KEY)
+    if not attempt or attempt.get("slug") != slug or attempt.get("finished"):
+        return JsonResponse({"error": "Попытка не найдена или уже завершена"}, status=409)
+    data = json_body(request) or {}
+    answers = data.get("answers", {})
+    if not isinstance(answers, dict):
+        return JsonResponse({"error": "Неверный формат ответов"}, status=400)
+    stage = get_object_or_404(Stage, slug=slug, is_active=True)
+    normalized = {}
+    for item in attempt["questions"]:
+        qid = str(item["id"])
+        value = answers.get(qid, [])
+        if not isinstance(value, list):
+            value = [value]
+        normalized[qid] = [str(key) for key in value if key]
+    result = grade_attempt(attempt, stage, normalized)
+    is_practice = attempt.get("mode") == "practice"
+    duration_seconds = None
+    started_at = attempt.get("started_at")
+    if started_at:
+        try:
+            duration_seconds = max(
+                0, int((timezone.now() - datetime.fromisoformat(started_at)).total_seconds())
+            )
+        except ValueError:
+            duration_seconds = None
+    first_clear = (
+        not is_practice
+        and request.user.is_authenticated
+        and result["passed"]
+        and not StageResult.objects.filter(user=request.user, stage=stage).exists()
+    )
+    earned_xp = 0 if is_practice else xp_for_attempt(result, first_clear)
+    progress = complete_attempt(request, stage, result, duration_seconds, is_practice)
+    lang = get_stage_lang(request)
+    details = []
+    for row in result["details"]:
+        payload = serialize_question(row["item"], lang, with_answer=True)
+        payload.update({
+            "selected": row["selected"],
+            "is_correct": row["is_correct"],
+        })
+        details.append(payload)
+    next_stage = Stage.objects.filter(is_active=True, order=stage.order + 1).first()
+    return JsonResponse({
+        "result": {
+            "score": result["score"],
+            "correct": result["correct"],
+            "total": result["total"],
+            "passed": result["passed"] and not is_practice,
+            "is_practice": is_practice,
+            "duration_seconds": duration_seconds,
+            "duration": format_duration(duration_seconds),
+            "details": details,
+        },
+        "progress": {
+            "passed": len(progress["passed"]),
+            "total": Stage.objects.filter(is_active=True).count(),
+        },
+        "earned_xp": earned_xp,
+        "gamification": summarize_user(request.user, len(progress["passed"])),
+        "next": (
+            {"slug": next_stage.slug, "title": local(next_stage, "title", lang)}
+            if result["passed"] and not is_practice and next_stage else None
+        ),
+    })
+
+
+@require_http_methods(["GET"])
+def progress(request):
+    stages_qs = list(Stage.objects.filter(is_active=True))
+    total = len(stages_qs)
+    current = get_progress(request, total)
+    lang = get_stage_lang(request)
+    results = []
+    if request.user.is_authenticated:
+        results = list(
+            StageResult.objects.filter(user=request.user)
+            .select_related("stage")
+            .order_by("-created_at", "-id")
+        )
+    graded_results = [item for item in results if not item.is_practice]
+    results_by_stage = {}
+    for item in graded_results:
+        results_by_stage.setdefault(item.stage_id, []).append(item)
+    rows = []
+    for stage in stages_qs:
+        summary = stage_summary(stage, current, results_by_stage, lang)
+        rows.append({
+            **summary,
+            "last": (
+                {
+                    "score": results_by_stage[stage.pk][0].score,
+                    "created_at": results_by_stage[stage.pk][0].created_at.isoformat(),
+                }
+                if results_by_stage.get(stage.pk) else None
+            ),
+        })
+    scores = [row["best"] for row in rows if row["best"] is not None]
+    return JsonResponse({
+        "stages": rows,
+        "stats": {
+            "percent": round(len(current["passed"]) / total * 100) if total else 0,
+            "passed": len(current["passed"]),
+            "total": total,
+            "average": round(sum(scores) / len(scores)) if scores else 0,
+            "attempts": len(graded_results),
+            "bank_total": sum(row["questions"] for row in rows),
+        },
+        "weak_topics": topic_stats(results, 5),
+        "recent": [serialize_result(item) for item in results[:10]],
+        "user": user_payload(request.user),
+        "gamification": summarize_user(request.user, len(current["passed"])),
+        "lang": lang,
+    })
+
+
+@require_http_methods(["POST"])
+def sync_progress(request):
+    data = json_body(request)
+    if data is None:
+        return JsonResponse({"ok": False, "error": "invalid json"}, status=400)
+    total = Stage.objects.filter(is_active=True).count()
+    if request.user.is_authenticated:
+        data = merge_progress(db_progress(request.user, total), data, total)
+    saved = save_progress(request, data, total)
+    from .utils import persist_progress
+    persist_progress(request.user, saved, total)
+    return JsonResponse({"ok": True, "progress": saved})
+
+
+@require_http_methods(["GET"])
+@staff_required
+def admin_dashboard(request):
+    _, stages, results, all_rows, rows, query, status_filter = load_students(request)
+    data = analytics(stages, results, all_rows, timezone.now())
+    return JsonResponse({
+        "kpis": data["kpis"],
+        "activity": data["activity"],
+        "scores": data["scores"],
+        "stages": [
+            {
+                "order": item["stage"].order,
+                "title": item["stage"].title("ru"),
+                "attempts": item["attempts"],
+                "pass_rate": item["pass_rate"],
+                "average": item["average"],
+                "coverage": item["coverage"],
+            }
+            for item in data["stage_stats"]
+        ],
+        "top": [serialize_row(row) for row in data["top"]],
+        "hard_questions": data["hard_questions"],
+        "weak_topics": data["weak_topics"],
+        "recent": [serialize_result(item) for item in data["recent"]],
+        "students": [serialize_row(row) for row in rows],
+        "filters": {"q": query, "status": status_filter},
+    })
+
+
+@require_http_methods(["GET"])
+@staff_required
+def admin_student(request, user_id):
+    user = get_object_or_404(get_user_model(), pk=user_id)
+    stages = list(Stage.objects.filter(is_active=True))
+    progress = StudentProgress.objects.filter(user=user).first()
+    results = list(
+        StageResult.objects.filter(user=user)
+        .select_related("stage")
+        .order_by("-created_at", "-id")
+    )
+    row = build_rows(
+        [user],
+        stages,
+        {user.pk: progress} if progress else {},
+        {user.pk: results},
+        timezone.now(),
+    )[0]
+    passed = set(progress.passed or []) if progress else set()
+    best = (progress.best or {}) if progress else {}
+    attempts_by_stage = {}
+    for item in results:
+        if item.is_practice:
+            continue
+        attempts_by_stage[item.stage_id] = attempts_by_stage.get(item.stage_id, 0) + 1
+    stage_rows = [
+        {
+            "order": stage.order,
+            "slug": stage.slug,
+            "title": stage.title("ru"),
+            "passed": stage.order in passed,
+            "best": best.get(str(stage.order)),
+            "attempts": attempts_by_stage.get(stage.pk, 0),
+        }
+        for stage in stages
+    ]
+    return JsonResponse({
+        "student": serialize_row(row),
+        "stages": stage_rows,
+        "weak_topics": topic_stats(results, 5),
+        "results": [serialize_result(item) for item in results],
+    })
+
+
+@require_http_methods(["GET"])
+@staff_required
+def admin_export(request):
+    _, _, _, _, rows, _, _ = load_students(request)
+    return export_csv(rows)
