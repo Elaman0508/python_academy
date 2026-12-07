@@ -286,3 +286,36 @@ export interface AdminFeedbackResponse {
   counts: Record<FeedbackStatus, number>
   statuses: Option[]
 }
+
+export interface LeaderRow {
+  rank: number
+  user_id?: number
+  username: string
+  display_name: string
+  xp: number
+  total_xp: number
+  level: number
+  level_name: string
+  passed: number
+  streak: number
+  is_me: boolean
+}
+
+export interface LeaderboardResponse {
+  period: 'all' | 'week'
+  rows: LeaderRow[]
+  me: LeaderRow | null
+  total: number
+}
+
+export interface ExamTicket {
+  number: number
+  questions: string[]
+}
+
+export interface ExamTicketsResponse {
+  title: string
+  description: string
+  note: string
+  tickets: ExamTicket[]
+}

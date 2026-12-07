@@ -275,6 +275,93 @@ class StageSiteTests(TestCase):
         other = self.client_class()
         self.assertEqual(other.get(reverse("api_feedback")).json()["items"], [])
 
+    def make_result(self, user, score, passed, days_ago=0, order=1):
+        from datetime import timedelta
+        from django.utils import timezone
+        result = StageResult.objects.create(
+            user=user, stage=Stage.objects.get(order=order), score=score,
+            correct=score // 5, total=20, passed=passed,
+        )
+        if days_ago:
+            StageResult.objects.filter(pk=result.pk).update(
+                created_at=timezone.now() - timedelta(days=days_ago)
+            )
+        return result
+
+    def test_leaderboard_ranks_students_and_hides_ids(self):
+        User = get_user_model()
+        ann = User.objects.create_user(username="ann", password="strong-pass-123")
+        bob = User.objects.create_user(username="bob", password="strong-pass-123")
+        boss = User.objects.create_user(username="boss", password="strong-pass-123", is_staff=True)
+        self.make_result(ann, 100, True)
+        self.make_result(bob, 50, False)
+        self.make_result(bob, 100, True, days_ago=30)
+        self.make_result(boss, 100, True)
+        StageResult.objects.create(
+            user=bob, stage=Stage.objects.get(order=1), score=100, correct=20,
+            total=20, passed=False, is_practice=True,
+        )
+
+        self.client.force_login(bob)
+        data = self.client.get(reverse("api_leaderboard")).json()
+        names = [row["username"] for row in data["rows"]]
+        self.assertNotIn("boss", names)
+        self.assertEqual(names, ["bob", "ann"])
+        self.assertEqual([row["rank"] for row in data["rows"]], [1, 2])
+        self.assertTrue(data["me"]["is_me"])
+        self.assertNotIn("user_id", data["rows"][0])
+
+        week = self.client.get(reverse("api_leaderboard") + "?period=week").json()
+        self.assertEqual([row["username"] for row in week["rows"]], ["ann", "bob"])
+        self.assertEqual(week["rows"][1]["xp"], 10 * 10 + 50)
+
+        self.client.force_login(boss)
+        self.assertIn("user_id", self.client.get(reverse("api_leaderboard")).json()["rows"][0])
+
+    def test_staff_resets_student_password(self):
+        User = get_user_model()
+        student = User.objects.create_user(username="forgetful", password="strong-pass-123")
+        other_staff = User.objects.create_user(username="helper", password="strong-pass-123", is_staff=True)
+        staff = User.objects.create_user(username="teacher", password="strong-pass-123", is_staff=True)
+        url = reverse("api_admin_reset_password", args=[student.pk])
+
+        self.client.force_login(student)
+        self.assertEqual(self.client.post(url).status_code, 403)
+
+        student_client = self.client_class()
+        student_client.force_login(student)
+        self.client.force_login(staff)
+        response = self.client.post(url)
+        self.assertEqual(response.status_code, 200)
+        new_password = response.json()["password"]
+        student.refresh_from_db()
+        self.assertTrue(student.check_password(new_password))
+        self.assertFalse(student.check_password("strong-pass-123"))
+        self.assertFalse(student_client.get(reverse("api_bootstrap")).json()["user"]["is_authenticated"])
+
+        blocked = self.client.post(reverse("api_admin_reset_password", args=[other_staff.pk]))
+        self.assertEqual(blocked.status_code, 403)
+
+    def test_student_changes_own_password(self):
+        user = get_user_model().objects.create_user(username="changer", password="strong-pass-123")
+        self.client.force_login(user)
+        url = reverse("api_change_password")
+        wrong = self.client.post(url, data=json.dumps({"old_password": "nope", "new_password": "Another-pass-456"}), content_type="application/json")
+        self.assertEqual(wrong.status_code, 400)
+        weak = self.client.post(url, data=json.dumps({"old_password": "strong-pass-123", "new_password": "123"}), content_type="application/json")
+        self.assertEqual(weak.status_code, 400)
+        ok = self.client.post(url, data=json.dumps({"old_password": "strong-pass-123", "new_password": "Another-pass-456"}), content_type="application/json")
+        self.assertEqual(ok.status_code, 200)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("Another-pass-456"))
+        self.assertTrue(self.client.get(reverse("api_bootstrap")).json()["user"]["is_authenticated"])
+
+    def test_exam_tickets_are_served(self):
+        data = self.client.get(reverse("api_exam_tickets")).json()
+        self.assertEqual(len(data["tickets"]), 15)
+        self.assertTrue(all(len(ticket["questions"]) == 5 for ticket in data["tickets"]))
+        self.assertEqual(data["tickets"][0]["number"], 1)
+
     def test_admin_api_is_available_for_staff_only(self):
         pupil = get_user_model().objects.create_user(username="report-pupil", password="strong-pass-123")
         student = get_user_model().objects.create_user(username="report-student", password="strong-pass-123")

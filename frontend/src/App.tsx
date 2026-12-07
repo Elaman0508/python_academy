@@ -2,7 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { api } from './api'
 import type { Bootstrap, Gamification, Lang, User } from './types'
+import AccountPage from './pages/AccountPage'
 import AdminFeedbackPage from './pages/AdminFeedbackPage'
+import ExamTicketsPage from './pages/ExamTicketsPage'
+import LeaderboardPage from './pages/LeaderboardPage'
 import AdminPage from './pages/AdminPage'
 import AdminStudentPage from './pages/AdminStudentPage'
 import Layout from './pages/Layout'
@@ -130,6 +133,9 @@ export default function App() {
           <Route path="stage/:slug/result" element={<ResultPage />} />
           <Route path="progress" element={<ProgressPage />} />
           <Route path="support" element={<SupportPage />} />
+          <Route path="leaderboard" element={<LeaderboardPage />} />
+          <Route path="exam" element={<ExamTicketsPage />} />
+          <Route path="account" element={<AccountPage />} />
           <Route
             path="admin"
             element={value.user.is_staff ? <AdminPage /> : <Navigate to="/login" replace />}

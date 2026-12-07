@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from django.utils import timezone
 
-from .models import StageResult
+from .models import StageResult, StudentProgress
 
 XP_PER_CORRECT = 10
 XP_PER_SCORE_POINT = 1
@@ -49,6 +49,68 @@ def xp_for_attempt(result, first_clear=False):
     )
 
 
+def total_xp(results):
+    """XP for a list of graded (non-practice) result rows, as dicts."""
+    first_clears = len({item["stage_id"] for item in results if item["passed"]})
+    return sum(
+        item["correct"] * XP_PER_CORRECT
+        + (XP_PASS_BONUS if item["passed"] else 0)
+        + item["score"] * XP_PER_SCORE_POINT
+        for item in results
+    ) + first_clears * XP_FIRST_CLEAR_BONUS
+
+
+def level_name(level):
+    return LEVEL_NAMES[min(level - 1, len(LEVEL_NAMES) - 1)]
+
+
+def leaderboard(period="all", limit=50, current_user=None):
+    """Rank students (staff excluded) by XP, all time or earned in the last 7 days."""
+    rows = StageResult.objects.filter(is_practice=False, user__is_staff=False).values(
+        "user_id", "user__username", "user__first_name", "user__last_name",
+        "score", "correct", "passed", "stage_id", "created_at",
+    )
+    by_user = {}
+    for row in rows:
+        by_user.setdefault(row["user_id"], []).append(row)
+    week_ago = timezone.now() - timedelta(days=7)
+    passed_counts = {
+        item["user_id"]: len(item["passed"] or [])
+        for item in StudentProgress.objects.filter(user_id__in=by_user).values("user_id", "passed")
+    }
+    board = []
+    for user_id, results in by_user.items():
+        all_xp = total_xp(results)
+        if period == "week":
+            # XP earned this week = total now minus total before the week started.
+            score_xp = all_xp - total_xp([r for r in results if r["created_at"] < week_ago])
+        else:
+            score_xp = all_xp
+        if score_xp <= 0:
+            continue
+        first = results[0]
+        name = f'{first["user__first_name"]} {first["user__last_name"]}'.strip()
+        level = all_xp // XP_PER_LEVEL + 1
+        board.append({
+            "user_id": user_id,
+            "username": first["user__username"],
+            "display_name": name or first["user__username"],
+            "xp": score_xp,
+            "total_xp": all_xp,
+            "level": level,
+            "level_name": level_name(level),
+            "passed": passed_counts.get(user_id, 0),
+            "streak": calculate_streak(results),
+        })
+    board.sort(key=lambda row: (-row["xp"], -row["passed"], row["username"]))
+    for index, row in enumerate(board, start=1):
+        row["rank"] = index
+    me = None
+    if current_user is not None and current_user.is_authenticated:
+        me = next((row for row in board if row["user_id"] == current_user.pk), None)
+    return {"rows": board[:limit], "me": me, "total": len(board)}
+
+
 def calculate_badges(results, streak, passed_count):
     badges = []
     if results:
@@ -85,20 +147,14 @@ def summarize_user(user, passed_count=0):
             "score", "correct", "passed", "stage_id", "created_at"
         )
     )
-    first_clears = len({item["stage_id"] for item in results if item["passed"]})
-    xp = sum(
-        item["correct"] * XP_PER_CORRECT
-        + (XP_PASS_BONUS if item["passed"] else 0)
-        + item["score"] * XP_PER_SCORE_POINT
-        for item in results
-    ) + first_clears * XP_FIRST_CLEAR_BONUS
+    xp = total_xp(results)
     level = xp // XP_PER_LEVEL + 1
     level_xp = xp % XP_PER_LEVEL
     streak = calculate_streak(results)
     return {
         "xp": xp,
         "level": level,
-        "level_name": LEVEL_NAMES[min(level - 1, len(LEVEL_NAMES) - 1)],
+        "level_name": level_name(level),
         "level_xp": level_xp,
         "xp_to_next": XP_PER_LEVEL,
         "level_progress": round(level_xp / XP_PER_LEVEL * 100),

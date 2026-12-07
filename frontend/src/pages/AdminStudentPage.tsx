@@ -10,6 +10,9 @@ export default function AdminStudentPage() {
   const navigate = useNavigate()
   const [data, setData] = useState<AdminStudentResponse | null>(null)
   const [error, setError] = useState('')
+  const [tempPassword, setTempPassword] = useState('')
+  const [resetError, setResetError] = useState('')
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     api.adminStudent(Number(id)).then(setData).catch((err) => setError(err.message))
@@ -19,6 +22,23 @@ export default function AdminStudentPage() {
   if (!data) return <div className="skeleton-page" />
 
   const { student, stages, results, weak_topics } = data
+
+  const resetPassword = async () => {
+    if (!window.confirm(`Сбросить пароль ученику @${student.username}? Старый пароль перестанет работать.`)) return
+    setResetError('')
+    setCopied(false)
+    try {
+      const result = await api.resetStudentPassword(Number(id))
+      setTempPassword(result.password)
+    } catch (err) {
+      setResetError((err as Error).message)
+    }
+  }
+
+  const copyPassword = async () => {
+    await navigator.clipboard.writeText(tempPassword)
+    setCopied(true)
+  }
   const chartData = [
     { name: 'Пройдено', value: student.passed_count },
     { name: 'Осталось', value: Math.max(stages.length - student.passed_count, 0) },
@@ -38,6 +58,17 @@ export default function AdminStudentPage() {
             <h1>{student.display_name}</h1>
             <p>@{student.username} · {student.email || 'email не указан'}</p>
             <span className={`status-pill ${student.status}`}>{student.status_label}</span>
+            <div className="reset-box">
+              <button className="ghost-button small" onClick={resetPassword}>Сбросить пароль</button>
+              {tempPassword && (
+                <div className="temp-password">
+                  Новый временный пароль: <code>{tempPassword}</code>
+                  <button className="ghost-button small" onClick={copyPassword}>{copied ? 'Скопировано' : 'Копировать'}</button>
+                  <small className="muted">Передайте его ученику — он сможет сменить его в «Сменить пароль». Пароль показывается только сейчас.</small>
+                </div>
+              )}
+              {resetError && <div className="inline-error">{resetError}</div>}
+            </div>
           </div>
         </div>
         <div className="student-ring">

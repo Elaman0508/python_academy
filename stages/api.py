@@ -1,10 +1,13 @@
 import json
 import random
+from pathlib import Path
 from datetime import datetime, timedelta
 from functools import wraps
 
 from django.db.models import Count
-from django.contrib.auth import authenticate, get_user_model, login, logout
+import secrets
+
+from django.contrib.auth import authenticate, get_user_model, login, logout, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
@@ -23,7 +26,7 @@ from .analytics import (
     build_rows,
     topic_stats,
 )
-from .gamification import summarize_user, xp_for_attempt
+from .gamification import leaderboard, summarize_user, xp_for_attempt
 from .grading import complete_attempt, grade_attempt
 from .i18n import get_stage_lang
 from .models import (
@@ -716,4 +719,69 @@ def admin_feedback_update(request, feedback_id):
         item.status = "answered"
     item.save()
     return JsonResponse({"item": serialize_feedback(item, for_staff=True)})
+
+
+@require_http_methods(["GET"])
+def leaderboard_view(request):
+    period = "week" if request.GET.get("period") == "week" else "all"
+    data = leaderboard(period, 50, request.user)
+    rows = {id(row): row for row in data["rows"] + ([data["me"]] if data["me"] else [])}
+    for row in rows.values():
+        row["is_me"] = request.user.is_authenticated and row["user_id"] == request.user.pk
+    if not request.user.is_staff:
+        # Only staff need user ids (to open a profile); students see names only.
+        for row in rows.values():
+            row.pop("user_id", None)
+    return JsonResponse({"period": period, **data})
+
+
+TEMP_PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
+
+
+def temporary_password():
+    # Easy to read aloud or dictate: no 0/o, 1/l/i look-alikes.
+    chunks = ["".join(secrets.choice(TEMP_PASSWORD_ALPHABET) for _ in range(4)) for _ in range(3)]
+    return "-".join(chunks)
+
+
+@require_http_methods(["POST"])
+@staff_required
+def admin_reset_password(request, user_id):
+    user = get_object_or_404(get_user_model(), pk=user_id)
+    if (user.is_staff or user.is_superuser) and not request.user.is_superuser:
+        return JsonResponse({"error": "Пароль администратора может сбросить только суперпользователь"}, status=403)
+    if user.pk == request.user.pk:
+        return JsonResponse({"error": "Свой пароль меняйте на странице «Сменить пароль»"}, status=400)
+    password = temporary_password()
+    user.set_password(password)
+    user.save(update_fields=["password"])
+    # set_password() changes the session hash, so the student's open sessions end.
+    return JsonResponse({"username": user.username, "password": password})
+
+
+@require_http_methods(["POST"])
+@auth_required
+def change_password(request):
+    data = json_body(request) or {}
+    old_password = str(data.get("old_password", ""))
+    new_password = str(data.get("new_password", ""))
+    if not request.user.check_password(old_password):
+        return JsonResponse({"error": "Текущий пароль введён неверно"}, status=400)
+    try:
+        validate_password(new_password, user=request.user)
+    except ValidationError as exc:
+        return JsonResponse({"error": " ".join(exc.messages)}, status=400)
+    request.user.set_password(new_password)
+    request.user.save(update_fields=["password"])
+    update_session_auth_hash(request, request.user)
+    return JsonResponse({"ok": True})
+
+
+EXAM_TICKETS_FILE = Path(__file__).resolve().parent / "data" / "exam_tickets.json"
+
+
+@require_http_methods(["GET"])
+def exam_tickets(request):
+    with EXAM_TICKETS_FILE.open(encoding="utf-8") as handle:
+        return JsonResponse(json.load(handle))
 

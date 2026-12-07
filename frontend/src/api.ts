@@ -1,6 +1,8 @@
 import type {
   AdminAnalytics,
   AdminFeedbackResponse,
+  ExamTicketsResponse,
+  LeaderboardResponse,
   FeedbackItem,
   FeedbackListResponse,
   AdminStudentResponse,
@@ -70,6 +72,13 @@ export const api = {
     const suffix = query.toString()
     return request<AdminAnalytics>(`/api/admin/analytics/${suffix ? `?${suffix}` : ''}`)
   },
+  leaderboard: (period: 'all' | 'week' = 'all') =>
+    request<LeaderboardResponse>(`/api/leaderboard/${period === 'week' ? '?period=week' : ''}`),
+  examTickets: () => request<ExamTicketsResponse>('/api/exam-tickets/'),
+  changePassword: (old_password: string, new_password: string) =>
+    post<{ ok: boolean }>('/api/auth/password/', { old_password, new_password }),
+  resetStudentPassword: (id: number) =>
+    post<{ username: string; password: string }>(`/api/admin/students/${id}/reset-password/`),
   feedbackList: () => request<FeedbackListResponse>('/api/feedback/'),
   sendFeedback: (body: { category: string; message: string; page?: string; contact?: string }) =>
     post<{ item: FeedbackItem }>('/api/feedback/', body),

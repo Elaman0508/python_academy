@@ -4,6 +4,8 @@ import { useApp } from '../App'
 const nav = [
   { to: '/', label: 'Карта этапов', hint: 'Главная' },
   { to: '/progress', label: 'Мой прогресс', hint: 'Статистика' },
+  { to: '/leaderboard', label: 'Рейтинг', hint: 'Лучшие ученики' },
+  { to: '/exam', label: 'Экзамен', hint: 'Билеты для устного экзамена' },
   { to: '/support', label: 'Поддержка', hint: 'Ошибки и идеи' },
 ]
 
@@ -89,6 +91,7 @@ export default function Layout() {
               <div className="user-meta">
                 <strong>{user.display_name}</strong>
                 <small>@{user.username}</small>
+                <NavLink to="/account" className="account-link">Сменить пароль</NavLink>
               </div>
               <button className="icon-button" title="Выйти" onClick={handleLogout}>
                 ↗
@@ -123,6 +126,12 @@ export default function Layout() {
                     ? 'Прогресс'
                     : location.pathname.startsWith('/support')
                       ? 'Поддержка'
+                      : location.pathname.startsWith('/leaderboard')
+                        ? 'Рейтинг'
+                        : location.pathname.startsWith('/exam')
+                          ? 'Экзамен'
+                          : location.pathname.startsWith('/account')
+                            ? 'Аккаунт'
                     : location.pathname.startsWith('/login')
                       ? 'Вход'
                       : location.pathname.startsWith('/register')
