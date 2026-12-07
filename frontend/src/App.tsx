@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { api } from './api'
 import type { Bootstrap, Gamification, Lang, User } from './types'
+import AdminFeedbackPage from './pages/AdminFeedbackPage'
 import AdminPage from './pages/AdminPage'
 import AdminStudentPage from './pages/AdminStudentPage'
 import Layout from './pages/Layout'
@@ -11,6 +12,7 @@ import MapPage from './pages/MapPage'
 import NotFound from './pages/NotFound'
 import ProgressPage from './pages/ProgressPage'
 import RegisterPage from './pages/RegisterPage'
+import SupportPage from './pages/SupportPage'
 import ResultPage from './pages/ResultPage'
 import TestPage from './pages/TestPage'
 
@@ -18,6 +20,7 @@ interface AppContextValue {
   user: User
   gamification: Gamification
   lang: Lang
+  feedbackNew: number
   loading: boolean
   refresh: () => Promise<void>
   login: (username: string, password: string) => Promise<User>
@@ -97,6 +100,7 @@ export default function App() {
     user: boot?.user ?? emptyUser,
     gamification: boot?.gamification ?? emptyGamification,
     lang: boot?.lang ?? 'ru',
+    feedbackNew: boot?.feedback_new ?? 0,
     loading,
     refresh,
     login,
@@ -125,9 +129,14 @@ export default function App() {
           <Route path="stage/:slug/test" element={<TestPage />} />
           <Route path="stage/:slug/result" element={<ResultPage />} />
           <Route path="progress" element={<ProgressPage />} />
+          <Route path="support" element={<SupportPage />} />
           <Route
             path="admin"
             element={value.user.is_staff ? <AdminPage /> : <Navigate to="/login" replace />}
+          />
+          <Route
+            path="admin/feedback"
+            element={value.user.is_staff ? <AdminFeedbackPage /> : <Navigate to="/login" replace />}
           />
           <Route
             path="admin/student/:id"

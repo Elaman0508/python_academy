@@ -5,7 +5,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Stage, StageAssignment, StageQuestion, StageResult, StudentProgress
+from .models import Feedback, Stage, StageAssignment, StageQuestion, StageResult, StudentProgress
 from .utils import SESSION_ATTEMPT_KEY, SESSION_PROGRESS_KEY, sanitize_progress
 
 
@@ -225,6 +225,55 @@ class StageSiteTests(TestCase):
         record = StudentProgress.objects.get(user__username="guest-turned-student")
         self.assertEqual(record.passed, [1])
         self.assertEqual(record.best["1"], 80)
+
+    def send_feedback(self, message, category="bug", **extra):
+        return self.client.post(
+            reverse("api_feedback"),
+            data=json.dumps({"message": message, "category": category, **extra}),
+            content_type="application/json",
+        )
+
+    def test_student_feedback_and_staff_reply(self):
+        student = get_user_model().objects.create_user(username="reporter", password="strong-pass-123")
+        self.client.force_login(student)
+        response = self.send_feedback("Кнопка не работает на телефоне", page="/stage/x/test")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["item"]["status"], "new")
+        self.assertEqual(self.client.get(reverse("api_admin_feedback")).status_code, 403)
+        item = Feedback.objects.get()
+        self.assertEqual(item.user, student)
+
+        staff = get_user_model().objects.create_user(
+            username="support", password="strong-pass-123", is_staff=True
+        )
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get(reverse("api_bootstrap")).json()["feedback_new"], 1)
+        listing = self.client.get(reverse("api_admin_feedback")).json()
+        self.assertEqual(listing["counts"]["new"], 1)
+        self.assertEqual(listing["items"][0]["user"]["username"], "reporter")
+        reply = self.client.post(
+            reverse("api_admin_feedback_update", args=[item.pk]),
+            data=json.dumps({"reply": "Исправили, спасибо!"}),
+            content_type="application/json",
+        )
+        self.assertEqual(reply.status_code, 200)
+        self.assertEqual(reply.json()["item"]["status"], "answered")
+
+        self.client.force_login(student)
+        mine = self.client.get(reverse("api_feedback")).json()["items"]
+        self.assertEqual(mine[0]["reply"], "Исправили, спасибо!")
+        self.assertNotIn("user", mine[0])
+
+    def test_guest_feedback_is_validated_and_limited(self):
+        self.assertEqual(self.send_feedback("hi").status_code, 400)
+        self.assertEqual(self.send_feedback("x" * 2001).status_code, 400)
+        for _ in range(5):
+            self.assertEqual(self.send_feedback("Нашёл ошибку", contact="@tg").status_code, 201)
+        self.assertEqual(self.send_feedback("Ещё одна ошибка").status_code, 429)
+        self.assertEqual(len(self.client.get(reverse("api_feedback")).json()["items"]), 5)
+        self.client.logout()
+        other = self.client_class()
+        self.assertEqual(other.get(reverse("api_feedback")).json()["items"], [])
 
     def test_admin_api_is_available_for_staff_only(self):
         pupil = get_user_model().objects.create_user(username="report-pupil", password="strong-pass-123")

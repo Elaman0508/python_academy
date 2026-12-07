@@ -1,5 +1,8 @@
 import type {
   AdminAnalytics,
+  AdminFeedbackResponse,
+  FeedbackItem,
+  FeedbackListResponse,
   AdminStudentResponse,
   Attempt,
   Bootstrap,
@@ -67,6 +70,13 @@ export const api = {
     const suffix = query.toString()
     return request<AdminAnalytics>(`/api/admin/analytics/${suffix ? `?${suffix}` : ''}`)
   },
+  feedbackList: () => request<FeedbackListResponse>('/api/feedback/'),
+  sendFeedback: (body: { category: string; message: string; page?: string; contact?: string }) =>
+    post<{ item: FeedbackItem }>('/api/feedback/', body),
+  adminFeedback: (status = '') =>
+    request<AdminFeedbackResponse>(`/api/admin/feedback/${status ? `?status=${status}` : ''}`),
+  updateFeedback: (id: number, body: { reply?: string; status?: string }) =>
+    post<{ item: FeedbackItem }>(`/api/admin/feedback/${id}/`, body),
   adminStudent: (id: number) => request<AdminStudentResponse>(`/api/admin/students/${id}/`),
   exportUrl: (params: { q?: string; status?: string } = {}) => {
     const query = new URLSearchParams()

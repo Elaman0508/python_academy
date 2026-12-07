@@ -35,6 +35,7 @@ export interface Bootstrap {
     tagline: string
     total_stages: number
   }
+  feedback_new: number
 }
 
 export interface StageSummary {
@@ -251,4 +252,37 @@ export interface AdminStudentResponse {
   }[]
   weak_topics: WeakTopic[]
   results: ResultItem[]
+}
+
+export type FeedbackStatus = 'new' | 'answered' | 'closed'
+
+export interface FeedbackItem {
+  id: number
+  category: string
+  category_label: string
+  message: string
+  page: string
+  status: FeedbackStatus
+  status_label: string
+  reply: string
+  created_at: string
+  updated_at: string
+  user?: { id: number; username: string; display_name: string } | null
+  contact?: string
+}
+
+export interface Option {
+  value: string
+  label: string
+}
+
+export interface FeedbackListResponse {
+  items: FeedbackItem[]
+  categories: Option[]
+}
+
+export interface AdminFeedbackResponse {
+  items: FeedbackItem[]
+  counts: Record<FeedbackStatus, number>
+  statuses: Option[]
 }

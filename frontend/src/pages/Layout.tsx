@@ -4,10 +4,11 @@ import { useApp } from '../App'
 const nav = [
   { to: '/', label: 'Карта этапов', hint: 'Главная' },
   { to: '/progress', label: 'Мой прогресс', hint: 'Статистика' },
+  { to: '/support', label: 'Поддержка', hint: 'Ошибки и идеи' },
 ]
 
 export default function Layout() {
-  const { user, gamification, lang, logout, changeLang } = useApp()
+  const { user, gamification, lang, feedbackNew, logout, changeLang } = useApp()
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -49,6 +50,7 @@ export default function Layout() {
               <p className="nav-label">Управление</p>
               <NavLink
                 to="/admin"
+                end
                 className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
               >
                 <span className="nav-dot violet" />
@@ -56,6 +58,17 @@ export default function Layout() {
                   Аналитика
                   <small>Студенты и отчёты</small>
                 </span>
+              </NavLink>
+              <NavLink
+                to="/admin/feedback"
+                className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+              >
+                <span className="nav-dot violet" />
+                <span>
+                  Обращения
+                  <small>Сообщения учеников</small>
+                </span>
+                {feedbackNew > 0 && <span className="nav-count">{feedbackNew}</span>}
               </NavLink>
             </>
           )}
@@ -102,10 +115,14 @@ export default function Layout() {
             <span className="crumb current">
               {location.pathname === '/'
                 ? 'Карта этапов'
-                : location.pathname.startsWith('/admin')
+                : location.pathname.startsWith('/admin/feedback')
+                  ? 'Обращения'
+                  : location.pathname.startsWith('/admin')
                   ? 'Аналитика'
                   : location.pathname.startsWith('/progress')
                     ? 'Прогресс'
+                    : location.pathname.startsWith('/support')
+                      ? 'Поддержка'
                     : location.pathname.startsWith('/login')
                       ? 'Вход'
                       : location.pathname.startsWith('/register')

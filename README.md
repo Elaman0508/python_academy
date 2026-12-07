@@ -175,6 +175,8 @@ cp ~/python-academy/db.sqlite3 ~/backups/db-$(date +%F).sqlite3
 /progress                  мой прогресс и динамика
 /admin                     аналитика, студенты, экспорт
 /admin/student/<id>/       профиль студента
+/support                   поддержка: ошибки, вопросы, идеи
+/admin/feedback            обращения учеников
 ```
 
 Этап открывается после сдачи предыдущего на 80% (16 из 20). Прогресс хранится
@@ -234,6 +236,10 @@ GET  /api/progress/               прогресс ученика
 GET  /api/admin/analytics/        аналитика и список студентов
 GET  /api/admin/students/<id>/    профиль студента
 GET  /api/admin/students/export/  CSV
+GET  /api/feedback/               мои обращения в поддержку
+POST /api/feedback/               новое обращение (до 5 в час)
+GET  /api/admin/feedback/         все обращения (staff)
+POST /api/admin/feedback/<id>/    ответ и статус обращения (staff)
 ```
 
 Все POST-запросы используют CSRF-токен из cookie `csrftoken`.

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts'
 import type { SubmitResponse } from '../types'
 
@@ -130,6 +130,12 @@ export default function ResultPage() {
               )}
             </div>
             {item.explanation && <p className="explanation">{item.explanation}</p>}
+            <Link
+              className="report-link"
+              to={`/support?category=content&from=${encodeURIComponent(`/stage/${slug}/result#q${item.id}`)}&text=${encodeURIComponent(`Вопрос №${item.id} (этап ${slug}): «${item.text.slice(0, 120)}»\n\nЧто не так: `)}`}
+            >
+              Сообщить об ошибке в вопросе
+            </Link>
           </article>
         ))}
       </div>

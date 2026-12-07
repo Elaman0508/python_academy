@@ -1,8 +1,9 @@
 import json
 import random
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import wraps
 
+from django.db.models import Count
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
@@ -25,7 +26,15 @@ from .analytics import (
 from .gamification import summarize_user, xp_for_attempt
 from .grading import complete_attempt, grade_attempt
 from .i18n import get_stage_lang
-from .models import Stage, StageQuestion, StageResult, StudentProgress
+from .models import (
+    FEEDBACK_CATEGORIES,
+    FEEDBACK_STATUSES,
+    Feedback,
+    Stage,
+    StageQuestion,
+    StageResult,
+    StudentProgress,
+)
 from .utils import (
     SESSION_ATTEMPT_KEY,
     get_progress,
@@ -123,6 +132,9 @@ def bootstrap(request):
             "tagline": "13 этапов от первых строк кода до Django",
             "total_stages": total,
         },
+        "feedback_new": (
+            Feedback.objects.filter(status="new").count() if request.user.is_staff else 0
+        ),
     })
 
 
@@ -594,3 +606,114 @@ def admin_student(request, user_id):
 def admin_export(request):
     _, _, _, _, rows, _, _ = load_students(request)
     return export_csv(rows)
+
+
+FEEDBACK_MAX_LENGTH = 2000
+FEEDBACK_HOURLY_LIMIT = 5
+
+
+def serialize_feedback(item, for_staff=False):
+    payload = {
+        "id": item.pk,
+        "category": item.category,
+        "category_label": item.get_category_display(),
+        "message": item.message,
+        "page": item.page,
+        "status": item.status,
+        "status_label": item.get_status_display(),
+        "reply": item.reply,
+        "created_at": item.created_at.isoformat(),
+        "updated_at": item.updated_at.isoformat(),
+    }
+    if for_staff:
+        payload["user"] = (
+            {
+                "id": item.user.pk,
+                "username": item.user.username,
+                "display_name": item.user.get_full_name() or item.user.username,
+            }
+            if item.user else None
+        )
+        payload["contact"] = item.contact
+    return payload
+
+
+def own_feedback(request):
+    if request.user.is_authenticated:
+        return Feedback.objects.filter(user=request.user)
+    if request.session.session_key:
+        return Feedback.objects.filter(user=None, session_key=request.session.session_key)
+    return Feedback.objects.none()
+
+
+@require_http_methods(["GET", "POST"])
+def feedback(request):
+    if request.method == "GET":
+        return JsonResponse({
+            "items": [serialize_feedback(item) for item in own_feedback(request)[:50]],
+            "categories": [{"value": key, "label": label} for key, label in FEEDBACK_CATEGORIES],
+        })
+    data = json_body(request) or {}
+    message = str(data.get("message", "")).strip()
+    category = str(data.get("category", "other"))
+    if category not in dict(FEEDBACK_CATEGORIES):
+        category = "other"
+    if len(message) < 5:
+        return JsonResponse({"error": "Опишите проблему или идею подробнее"}, status=400)
+    if len(message) > FEEDBACK_MAX_LENGTH:
+        return JsonResponse(
+            {"error": f"Слишком длинное сообщение (максимум {FEEDBACK_MAX_LENGTH} символов)"},
+            status=400,
+        )
+    if not request.session.session_key:
+        request.session.save()
+    hour_ago = timezone.now() - timedelta(hours=1)
+    if own_feedback(request).filter(created_at__gte=hour_ago).count() >= FEEDBACK_HOURLY_LIMIT:
+        return JsonResponse(
+            {"error": "Слишком много обращений. Попробуйте через час."}, status=429
+        )
+    item = Feedback.objects.create(
+        user=request.user if request.user.is_authenticated else None,
+        session_key="" if request.user.is_authenticated else request.session.session_key,
+        contact="" if request.user.is_authenticated else str(data.get("contact", "")).strip()[:150],
+        category=category,
+        message=message,
+        page=str(data.get("page", "")).strip()[:300],
+    )
+    return JsonResponse({"item": serialize_feedback(item)}, status=201)
+
+
+@require_http_methods(["GET"])
+@staff_required
+def admin_feedback(request):
+    status_filter = request.GET.get("status", "")
+    items = Feedback.objects.select_related("user")
+    if status_filter in dict(FEEDBACK_STATUSES):
+        items = items.filter(status=status_filter)
+    counts = {key: 0 for key, _ in FEEDBACK_STATUSES}
+    for row in Feedback.objects.values("status").annotate(n=Count("id")):
+        counts[row["status"]] = row["n"]
+    return JsonResponse({
+        "items": [serialize_feedback(item, for_staff=True) for item in items[:200]],
+        "counts": counts,
+        "statuses": [{"value": key, "label": label} for key, label in FEEDBACK_STATUSES],
+    })
+
+
+@require_http_methods(["POST"])
+@staff_required
+def admin_feedback_update(request, feedback_id):
+    item = get_object_or_404(Feedback, pk=feedback_id)
+    data = json_body(request) or {}
+    if "reply" in data:
+        item.reply = str(data.get("reply") or "").strip()[:FEEDBACK_MAX_LENGTH]
+    status = data.get("status")
+    if status is not None:
+        if status not in dict(FEEDBACK_STATUSES):
+            return JsonResponse({"error": "Неизвестный статус"}, status=400)
+        item.status = status
+    elif item.reply and item.status == "new":
+        item.status = "answered"
+    item.save()
+    return JsonResponse({"item": serialize_feedback(item, for_staff=True)})
+

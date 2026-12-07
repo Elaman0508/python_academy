@@ -189,3 +189,48 @@ class StageResult(models.Model):
 
     def __str__(self):
         return f"{self.user} — {self.stage}: {self.score}%"
+
+
+FEEDBACK_CATEGORIES = [
+    ("bug", "Ошибка на сайте"),
+    ("content", "Ошибка в уроке или вопросе"),
+    ("idea", "Идея / предложение"),
+    ("question", "Вопрос"),
+    ("other", "Другое"),
+]
+
+FEEDBACK_STATUSES = [
+    ("new", "Новое"),
+    ("answered", "Отвечено"),
+    ("closed", "Закрыто"),
+]
+
+
+class Feedback(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="feedback",
+        verbose_name="Ученик",
+    )
+    session_key = models.CharField("Сессия гостя", max_length=40, blank=True, db_index=True)
+    contact = models.CharField("Контакт гостя", max_length=150, blank=True)
+    category = models.CharField(
+        "Тип", max_length=16, choices=FEEDBACK_CATEGORIES, default="other"
+    )
+    message = models.TextField("Сообщение")
+    page = models.CharField("Страница", max_length=300, blank=True)
+    status = models.CharField("Статус", max_length=16, choices=FEEDBACK_STATUSES, default="new")
+    reply = models.TextField("Ответ", blank=True)
+    created_at = models.DateTimeField("Создано", auto_now_add=True)
+    updated_at = models.DateTimeField("Обновлено", auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name = "Обращение"
+        verbose_name_plural = "Обращения"
+
+    def __str__(self):
+        return f"{self.get_category_display()}: {self.message[:60]}"
