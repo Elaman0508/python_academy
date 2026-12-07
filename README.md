@@ -186,7 +186,6 @@ POST /api/stages/<slug>/retry/    тренировка по слабой тем�
 GET  /api/stages/<slug>/attempt/  текущая попытка
 POST /api/stages/<slug>/submit/   проверка ответов
 GET  /api/progress/               прогресс ученика
-POST /api/progress/sync/          синхронизация прогресса
 GET  /api/admin/analytics/        аналитика и список студентов
 GET  /api/admin/students/<id>/    профиль студента
 GET  /api/admin/students/export/  CSV

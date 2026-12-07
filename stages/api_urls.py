@@ -14,7 +14,6 @@ urlpatterns = [
     path("stages/<slug:slug>/attempt/", api.current_attempt, name="api_stage_attempt"),
     path("stages/<slug:slug>/submit/", api.submit_test, name="api_stage_submit"),
     path("progress/", api.progress, name="api_progress"),
-    path("progress/sync/", api.sync_progress, name="api_progress_sync"),
     path("admin/analytics/", api.admin_dashboard, name="api_admin_analytics"),
     path("admin/students/<int:user_id>/", api.admin_student, name="api_admin_student"),
     path("admin/students/export/", api.admin_export, name="api_admin_export"),

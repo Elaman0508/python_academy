@@ -97,8 +97,8 @@ def is_unlocked(progress, order):
 
 
 def pick_questions(request, stage):
-    count = min(stage.questions_per_attempt, stage.questions.count())
     bank = list(StageQuestion.objects.filter(stage=stage, is_active=True))
+    count = min(stage.questions_per_attempt, len(bank))
     seen_key = f"stage_seen_{stage.pk}"
     seen = set(request.session.get(seen_key, []))
     unseen = [question for question in bank if question.pk not in seen]

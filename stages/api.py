@@ -26,12 +26,9 @@ from .i18n import get_stage_lang
 from .models import Stage, StageQuestion, StageResult, StudentProgress
 from .utils import (
     SESSION_ATTEMPT_KEY,
-    db_progress,
     get_progress,
     is_unlocked,
-    merge_progress,
     pick_questions,
-    save_progress,
 )
 
 
@@ -481,20 +478,6 @@ def progress(request):
         "gamification": summarize_user(request.user, len(current["passed"])),
         "lang": lang,
     })
-
-
-@require_http_methods(["POST"])
-def sync_progress(request):
-    data = json_body(request)
-    if data is None:
-        return JsonResponse({"ok": False, "error": "invalid json"}, status=400)
-    total = Stage.objects.filter(is_active=True).count()
-    if request.user.is_authenticated:
-        data = merge_progress(db_progress(request.user, total), data, total)
-    saved = save_progress(request, data, total)
-    from .utils import persist_progress
-    persist_progress(request.user, saved, total)
-    return JsonResponse({"ok": True, "progress": saved})
 
 
 @require_http_methods(["GET"])

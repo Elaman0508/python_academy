@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .models import Stage, StageAssignment, StageQuestion, StageResult, StudentProgress
-from .utils import SESSION_ATTEMPT_KEY, SESSION_PROGRESS_KEY
+from .utils import SESSION_ATTEMPT_KEY, SESSION_PROGRESS_KEY, sanitize_progress
 
 
 class StageSiteTests(TestCase):
@@ -101,15 +101,9 @@ class StageSiteTests(TestCase):
         again = {item["id"] for item in self.client.session[SESSION_ATTEMPT_KEY]["questions"]}
         self.assertFalse(seen & again)
 
-    def test_sync_progress_sanitizes_data(self):
-        response = self.client.post(
-            reverse("api_progress_sync"),
-            data='{"passed": [1, 99, "2"], "best": {"1": 95, "5": 500}}',
-            content_type="application/json",
-        )
-        self.assertEqual(response.status_code, 200)
+    def test_sanitize_progress_drops_invalid_values(self):
         self.assertEqual(
-            self.client.session[SESSION_PROGRESS_KEY],
+            sanitize_progress({"passed": [1, 99, "2"], "best": {"1": 95, "5": 500}}, 13),
             {"passed": [1, 2], "best": {"1": 95}},
         )
 
@@ -166,23 +160,30 @@ class StageSiteTests(TestCase):
         self.assertEqual(progress["stats"]["passed"], 0)
         self.assertEqual(progress["gamification"]["xp"], 75)
 
-    def test_sync_keeps_best_saved_progress(self):
-        user = get_user_model().objects.create_user(username="syncer", password="strong-pass-123")
+    def test_start_ignores_inactive_questions(self):
+        stage = Stage.objects.get(order=1)
+        active_ids = list(
+            StageQuestion.objects.filter(stage=stage).order_by("id").values_list("id", flat=True)[:10]
+        )
+        StageQuestion.objects.filter(stage=stage).exclude(pk__in=active_ids).update(is_active=False)
+        response = self.client.post(reverse("api_stage_start", args=[stage.slug]))
+        self.assertEqual(response.status_code, 200)
+        ids = {item["id"] for item in response.json()["questions"]}
+        self.assertEqual(ids, set(active_ids))
+
+    def test_client_cannot_forge_progress(self):
+        user = get_user_model().objects.create_user(username="forger", password="strong-pass-123")
         self.client.force_login(user)
-        url = reverse("api_progress_sync")
-        self.client.post(
-            url,
-            data='{"passed": [1], "best": {"1": 95}}',
+        response = self.client.post(
+            "/api/progress/sync/",
+            data='{"passed": [1, 2, 3], "best": {"1": 100}}',
             content_type="application/json",
         )
-        self.client.post(
-            url,
-            data='{"passed": [], "best": {}}',
-            content_type="application/json",
-        )
-        record = StudentProgress.objects.get(user=user)
-        self.assertEqual(record.passed, [1])
-        self.assertEqual(record.best["1"], 95)
+        self.assertNotEqual(response.status_code, 200)
+        self.assertFalse(StudentProgress.objects.filter(user=user).exists())
+        second = Stage.objects.get(order=2)
+        detail = self.client.get(reverse("api_stage_detail", args=[second.slug]))
+        self.assertTrue(detail.json()["stage"]["locked"])
 
     def test_admin_api_is_available_for_staff_only(self):
         pupil = get_user_model().objects.create_user(username="report-pupil", password="strong-pass-123")
