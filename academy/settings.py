@@ -13,6 +13,9 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import os
 from pathlib import Path
 
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 SPA_DIR = BASE_DIR / "frontend" / "dist"
@@ -28,21 +31,32 @@ def env_list(name, default):
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
+# Vercel sets VERCEL=1 in its build and runtime environments.
+ON_VERCEL = bool(os.getenv("VERCEL"))
+VERCEL_HOSTS = [
+    host
+    for host in (os.getenv("VERCEL_URL"), os.getenv("VERCEL_PROJECT_PRODUCTION_URL"))
+    if host
+]
+
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv(
-    "DJANGO_SECRET_KEY",
-    'django-insecure-_tzty%)fofc6(ph^li=&valv&gtnt0la&3no*#l2zuj3y))6(l',
-)
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
+if not SECRET_KEY:
+    if ON_VERCEL:
+        raise ImproperlyConfigured("Set DJANGO_SECRET_KEY in the Vercel project settings.")
+    SECRET_KEY = 'django-insecure-_tzty%)fofc6(ph^li=&valv&gtnt0la&3no*#l2zuj3y))6(l'
 
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv("DJANGO_DEBUG", "True").lower() in {"1", "true", "yes", "on"}
+DEBUG = os.getenv("DJANGO_DEBUG", "False" if ON_VERCEL else "True").lower() in {
+    "1", "true", "yes", "on",
+}
 
 
 ALLOWED_HOSTS = env_list(
     "DJANGO_ALLOWED_HOSTS",
     ["testserver", "localhost", "127.0.0.1"],
-)
+) + VERCEL_HOSTS
 # Application definition
 
 INSTALLED_APPS = [
@@ -74,12 +88,22 @@ WSGI_APPLICATION = 'academy.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
+# DATABASE_URL (e.g. Neon Postgres) is required on Vercel: its filesystem is
+# read-only, so SQLite cannot store sessions or results there.
+if ON_VERCEL and not os.getenv("DATABASE_URL"):
+    raise ImproperlyConfigured("Set DATABASE_URL in the Vercel project settings.")
+
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
+    'default': dj_database_url.config(
+        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+        conn_max_age=0 if ON_VERCEL else 60,
+        conn_health_checks=True,
+    )
 }
+if DATABASES['default']['ENGINE'] == 'django.db.backends.postgresql':
+    # Neon's pooled URL goes through PgBouncer in transaction mode, which
+    # does not support server-side cursors (used by QuerySet.iterator()).
+    DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
 
 
 # Password validation
@@ -124,7 +148,7 @@ CSRF_TRUSTED_ORIGINS = env_list(
         'http://localhost:5173',
         'http://127.0.0.1:5173',
     ],
-)
+) + [f"https://{host}" for host in VERCEL_HOSTS]
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = not DEBUG

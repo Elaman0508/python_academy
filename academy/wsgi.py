@@ -19,3 +19,6 @@ load_dotenv(BASE_DIR / ".env")
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'academy.settings')
 
 application = get_wsgi_application()
+
+# Vercel's Python runtime looks for a WSGI callable named `app`.
+app = application

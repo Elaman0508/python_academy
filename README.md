@@ -33,6 +33,49 @@ Vite поднимается на http://localhost:5173/ и проксирует 
 Администратор: `demo-admin` / `Academy-Admin-2026!`. После входа доступен
 дашборд `/admin` и раздел «Аналитика» в боковом меню.
 
+## Деплой на Vercel + Neon (бесплатно)
+
+Vercel запускает Django как serverless-функцию с файловой системой только для
+чтения, поэтому SQLite там не работает. База — бесплатный Postgres на Neon.
+Фронтенд берётся из закоммиченного `frontend/dist`: перед пушем пересобирайте
+его (`npm run build --prefix frontend`), если меняли `frontend/src`.
+
+1. **Neon** (https://neon.tech): создайте проект и скопируйте строку
+   подключения (Connection string, вида `postgresql://...?sslmode=require`).
+
+2. **Заполните базу один раз с локальной машины.** Добавьте строку в `.env`
+   как `DATABASE_URL=...` и выполните (подшелл не оставит переменные в
+   терминале):
+
+   ```bash
+   source .venv/bin/activate
+   pip install -r requirements.txt
+   (set -a; source .env; set +a
+    python manage.py migrate
+    python manage.py seed_stages --reset
+    for n in $(seq 1 13); do python manage.py import_stage_questions --stage "$n" --reset; done
+    python manage.py createsuperuser)
+   ```
+
+   Затем уберите `DATABASE_URL` из `.env`, если локально нужен SQLite.
+
+3. **Vercel** (https://vercel.com): Add New → Project → импортируйте
+   репозиторий. В Environment Variables задайте:
+
+   ```env
+   DATABASE_URL=<строка из Neon>
+   DJANGO_SECRET_KEY=<сгенерированный ключ>
+   ```
+
+   Адреса `*.vercel.app` добавляются в `ALLOWED_HOSTS` автоматически, `DEBUG`
+   на Vercel по умолчанию выключен. Для своего домена задайте
+   `DJANGO_ALLOWED_HOSTS` и `DJANGO_CSRF_TRUSTED_ORIGINS`.
+
+4. Deploy. Проверьте `/`, `/login`, `/api/bootstrap/`.
+
+Маршруты описаны в `vercel.json`: `/api/*` — Django, `/assets/*` — статика,
+всё остальное — `index.html` SPA. Новые миграции применяйте так же, как в шаге 2.
+
 ## Деплой на PythonAnywhere Free
 
 Free-аккаунт подходит для демо: адрес будет `https://<username>.pythonanywhere.com`,
