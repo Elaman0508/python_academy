@@ -168,6 +168,7 @@ cp ~/python-academy/db.sqlite3 ~/backups/db-$(date +%F).sqlite3
 ```
 /                          карта 13 этапов
 /login                     вход
+/register                  регистрация
 /stage/<slug>/             урок и задания этапа
 /stage/<slug>/test/        тест на 20 вопросов
 /stage/<slug>/result/      результат с разбором
@@ -220,6 +221,7 @@ cp ~/python-academy/db.sqlite3 ~/backups/db-$(date +%F).sqlite3
 ```
 GET  /api/bootstrap/              пользователь, язык, метаданные
 POST /api/auth/login/             вход
+POST /api/auth/register/          регистрация ученика (сразу выполняет вход)
 POST /api/auth/logout/            выход
 POST /api/lang/                   RU/KY
 GET  /api/stages/                 карта этапов и прогресс

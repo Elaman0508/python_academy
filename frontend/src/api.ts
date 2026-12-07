@@ -46,6 +46,8 @@ export const api = {
   bootstrap: () => request<Bootstrap>('/api/bootstrap/'),
   login: (username: string, password: string) =>
     post<{ user: User }>('/api/auth/login/', { username, password }),
+  register: (username: string, password: string) =>
+    post<{ user: User }>('/api/auth/register/', { username, password }),
   logout: () => post<{ ok: boolean }>('/api/auth/logout/'),
   setLang: (lang: Lang) => post<{ lang: Lang }>('/api/lang/', { lang }),
   stages: () => request<StagesResponse>('/api/stages/'),

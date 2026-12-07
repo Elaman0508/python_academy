@@ -82,9 +82,14 @@ export default function Layout() {
               </button>
             </div>
           ) : (
-            <NavLink to="/login" className="login-button">
-              Войти в аккаунт
-            </NavLink>
+            <div className="auth-links">
+              <NavLink to="/login" className="login-button">
+                Войти в аккаунт
+              </NavLink>
+              <NavLink to="/register" className="register-link">
+                Регистрация
+              </NavLink>
+            </div>
           )}
         </div>
       </aside>
@@ -101,7 +106,11 @@ export default function Layout() {
                   ? 'Аналитика'
                   : location.pathname.startsWith('/progress')
                     ? 'Прогресс'
-                    : 'Обучение'}
+                    : location.pathname.startsWith('/login')
+                      ? 'Вход'
+                      : location.pathname.startsWith('/register')
+                        ? 'Регистрация'
+                        : 'Обучение'}
             </span>
           </div>
           <div className="topbar-badges">

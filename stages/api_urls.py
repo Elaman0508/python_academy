@@ -5,6 +5,7 @@ from . import api
 urlpatterns = [
     path("bootstrap/", api.bootstrap, name="api_bootstrap"),
     path("auth/login/", api.auth_login, name="api_login"),
+    path("auth/register/", api.auth_register, name="api_register"),
     path("auth/logout/", api.auth_logout, name="api_logout"),
     path("lang/", api.set_lang, name="api_lang"),
     path("stages/", api.stages, name="api_stages"),

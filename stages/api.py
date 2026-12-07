@@ -4,6 +4,8 @@ from datetime import datetime
 from functools import wraps
 
 from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
@@ -28,6 +30,7 @@ from .utils import (
     SESSION_ATTEMPT_KEY,
     get_progress,
     is_unlocked,
+    persist_progress,
     pick_questions,
 )
 
@@ -136,6 +139,39 @@ def auth_login(request):
     login(request, user)
     get_token(request)
     return JsonResponse({"user": user_payload(user)})
+
+
+@require_http_methods(["POST"])
+def auth_register(request):
+    data = json_body(request) or {}
+    username = str(data.get("username", "")).strip()
+    password = str(data.get("password", ""))
+    User = get_user_model()
+    if not username or not password:
+        return JsonResponse({"error": "Введите логин и пароль"}, status=400)
+    if len(username) > 150:
+        return JsonResponse({"error": "Логин слишком длинный (максимум 150 символов)"}, status=400)
+    try:
+        User.username_validator(username)
+    except ValidationError:
+        return JsonResponse(
+            {"error": "Логин может содержать только буквы, цифры и символы @ . + - _"},
+            status=400,
+        )
+    if User.objects.filter(username__iexact=username).exists():
+        return JsonResponse({"error": "Такой логин уже занят"}, status=400)
+    try:
+        validate_password(password, user=User(username=username))
+    except ValidationError as exc:
+        return JsonResponse({"error": " ".join(exc.messages)}, status=400)
+    user = User.objects.create_user(username=username, password=password)
+    total = Stage.objects.filter(is_active=True).count()
+    # Keep what the visitor already earned as a guest (graded on the server).
+    guest_progress = get_progress(request, total)
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    persist_progress(user, guest_progress, total)
+    get_token(request)
+    return JsonResponse({"user": user_payload(user)}, status=201)
 
 
 @require_http_methods(["POST"])

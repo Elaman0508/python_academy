@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../App'
 
 export default function LoginPage() {
@@ -56,7 +56,7 @@ export default function LoginPage() {
           </button>
         </form>
         <div className="login-hint">
-          Администратор: <code>demo-admin</code> / <code>Academy-Admin-2026!</code>
+          Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>
         </div>
       </div>
     </div>

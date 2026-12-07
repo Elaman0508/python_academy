@@ -866,6 +866,10 @@ a {
 .login-card input:focus { border-color: var(--violet); }
 .login-hint { border-top: 1px solid var(--border); color: var(--muted); font-size: 10px; line-height: 1.7; margin-top: 20px; padding-top: 16px; }
 .login-hint code { color: #c5bdff; }
+.login-hint a { color: #c5bdff; font-weight: 700; }
+.auth-links { display: grid; gap: 8px; }
+.register-link { color: var(--muted); display: block; font-size: 12px; padding: 4px; text-align: center; }
+.register-link:hover, .register-link.active { color: var(--text); }
 
 .error-state,
 .empty-state { align-items: center; display: flex; flex-direction: column; gap: 12px; justify-content: center; min-height: 50vh; text-align: center; }

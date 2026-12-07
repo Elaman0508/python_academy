@@ -185,6 +185,47 @@ class StageSiteTests(TestCase):
         detail = self.client.get(reverse("api_stage_detail", args=[second.slug]))
         self.assertTrue(detail.json()["stage"]["locked"])
 
+    def register(self, username, password):
+        return self.client.post(
+            reverse("api_register"),
+            data=json.dumps({"username": username, "password": password}),
+            content_type="application/json",
+        )
+
+    def test_register_creates_student_and_logs_in(self):
+        response = self.register("new-student", "strong-pass-123")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["user"]["username"], "new-student")
+        user = get_user_model().objects.get(username="new-student")
+        self.assertFalse(user.is_staff)
+        self.assertFalse(user.is_superuser)
+        self.assertTrue(user.check_password("strong-pass-123"))
+        boot = self.client.get(reverse("api_bootstrap")).json()
+        self.assertTrue(boot["user"]["is_authenticated"])
+        self.assertEqual(self.client.get(reverse("api_admin_analytics")).status_code, 403)
+
+    def test_register_rejects_taken_username_and_weak_password(self):
+        get_user_model().objects.create_user(username="Taken", password="strong-pass-123")
+        taken = self.register("taken", "strong-pass-123")
+        self.assertEqual(taken.status_code, 400)
+        self.assertIn("занят", taken.json()["error"])
+        weak = self.register("someone", "123")
+        self.assertEqual(weak.status_code, 400)
+        bad_name = self.register("bad name!", "strong-pass-123")
+        self.assertEqual(bad_name.status_code, 400)
+        empty = self.register("", "")
+        self.assertEqual(empty.status_code, 400)
+        self.assertFalse(get_user_model().objects.filter(username="someone").exists())
+
+    def test_register_keeps_guest_progress(self):
+        self.client.post(reverse("api_stage_start", args=[self._slug()]))
+        self.assertTrue(self.answer(16))
+        response = self.register("guest-turned-student", "strong-pass-123")
+        self.assertEqual(response.status_code, 201)
+        record = StudentProgress.objects.get(user__username="guest-turned-student")
+        self.assertEqual(record.passed, [1])
+        self.assertEqual(record.best["1"], 80)
+
     def test_admin_api_is_available_for_staff_only(self):
         pupil = get_user_model().objects.create_user(username="report-pupil", password="strong-pass-123")
         student = get_user_model().objects.create_user(username="report-student", password="strong-pass-123")

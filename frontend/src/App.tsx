@@ -10,6 +10,7 @@ import LoginPage from './pages/LoginPage'
 import MapPage from './pages/MapPage'
 import NotFound from './pages/NotFound'
 import ProgressPage from './pages/ProgressPage'
+import RegisterPage from './pages/RegisterPage'
 import ResultPage from './pages/ResultPage'
 import TestPage from './pages/TestPage'
 
@@ -20,6 +21,7 @@ interface AppContextValue {
   loading: boolean
   refresh: () => Promise<void>
   login: (username: string, password: string) => Promise<User>
+  register: (username: string, password: string) => Promise<User>
   logout: () => Promise<void>
   changeLang: (lang: Lang) => Promise<void>
 }
@@ -75,6 +77,12 @@ export default function App() {
     return result.user
   }, [])
 
+  const register = useCallback(async (username: string, password: string) => {
+    const result = await api.register(username, password)
+    setBoot(await api.bootstrap())
+    return result.user
+  }, [])
+
   const logout = useCallback(async () => {
     await api.logout()
     await refresh()
@@ -92,9 +100,10 @@ export default function App() {
     loading,
     refresh,
     login,
+    register,
     logout,
     changeLang,
-  }), [boot, loading, refresh, login, logout, changeLang])
+  }), [boot, loading, refresh, login, register, logout, changeLang])
 
   if (loading) {
     return (
@@ -111,6 +120,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<MapPage />} />
           <Route path="login" element={<LoginPage />} />
+          <Route path="register" element={<RegisterPage />} />
           <Route path="stage/:slug" element={<LessonPage />} />
           <Route path="stage/:slug/test" element={<TestPage />} />
           <Route path="stage/:slug/result" element={<ResultPage />} />
