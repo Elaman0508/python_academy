@@ -5,6 +5,8 @@ import { useApp } from '../App'
 export default function RegisterPage() {
   const { register } = useApp()
   const navigate = useNavigate()
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [password2, setPassword2] = useState('')
@@ -20,7 +22,7 @@ export default function RegisterPage() {
     }
     setLoading(true)
     try {
-      await register(username, password)
+      await register({ username, password, first_name: firstName, last_name: lastName })
       navigate('/progress')
     } catch (err) {
       setError((err as Error).message)
@@ -38,8 +40,29 @@ export default function RegisterPage() {
           С аккаунтом прогресс, XP и значки сохраняются и доступны с любого устройства.
         </p>
         <form onSubmit={submit}>
+          <div className="name-row">
+            <label>
+              Имя
+              <input
+                value={firstName}
+                onChange={(event) => setFirstName(event.target.value)}
+                autoComplete="given-name"
+                maxLength={60}
+                required
+              />
+            </label>
+            <label>
+              Фамилия
+              <input
+                value={lastName}
+                onChange={(event) => setLastName(event.target.value)}
+                autoComplete="family-name"
+                maxLength={60}
+              />
+            </label>
+          </div>
           <label>
-            Логин
+            Логин (для входа)
             <input
               value={username}
               onChange={(event) => setUsername(event.target.value)}

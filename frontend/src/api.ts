@@ -51,8 +51,12 @@ export const api = {
   bootstrap: () => request<Bootstrap>('/api/bootstrap/'),
   login: (username: string, password: string) =>
     post<{ user: User }>('/api/auth/login/', { username, password }),
-  register: (username: string, password: string) =>
-    post<{ user: User }>('/api/auth/register/', { username, password }),
+  register: (body: { username: string; password: string; first_name: string; last_name: string }) =>
+    post<{ user: User }>('/api/auth/register/', body),
+  updateProfile: (body: { first_name: string; last_name: string; bio: string }) =>
+    post<{ user: User }>('/api/profile/', body),
+  uploadAvatar: (image: string) => post<{ user: User }>('/api/profile/avatar/', { image }),
+  deleteAvatar: () => request<{ user: User }>('/api/profile/avatar/', { method: 'DELETE' }),
   logout: () => post<{ ok: boolean }>('/api/auth/logout/'),
   setLang: (lang: Lang) => post<{ lang: Lang }>('/api/lang/', { lang }),
   stages: () => request<StagesResponse>('/api/stages/'),

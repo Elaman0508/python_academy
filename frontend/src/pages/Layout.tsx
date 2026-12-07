@@ -1,5 +1,24 @@
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../App'
+import Avatar from '../components/Avatar'
+
+const crumbs: [string, string][] = [
+  ['/admin/feedback', 'Обращения'],
+  ['/admin', 'Аналитика'],
+  ['/progress', 'Прогресс'],
+  ['/support', 'Поддержка'],
+  ['/leaderboard', 'Рейтинг'],
+  ['/exam', 'Экзамен'],
+  ['/account', 'Профиль'],
+  ['/login', 'Вход'],
+  ['/register', 'Регистрация'],
+]
+
+function crumbFor(pathname: string) {
+  if (pathname === '/') return 'Карта этапов'
+  return crumbs.find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? 'Обучение'
+}
 
 const nav = [
   { to: '/', label: 'Карта этапов', hint: 'Главная' },
@@ -13,6 +32,10 @@ export default function Layout() {
   const { user, gamification, lang, feedbackNew, logout, changeLang } = useApp()
   const navigate = useNavigate()
   const location = useLocation()
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  // Close the phone menu after moving to another page.
+  useEffect(() => setMenuOpen(false), [location.pathname])
 
   const handleLogout = async () => {
     await logout()
@@ -21,7 +44,8 @@ export default function Layout() {
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
+      <aside className={`sidebar${menuOpen ? ' menu-open' : ''}`}>
+        <div className="sidebar-top">
         <NavLink to="/" className="brand">
           <span className="brand-mark">{'<>'}</span>
           <span>
@@ -29,6 +53,16 @@ export default function Layout() {
             <small>13 этапов кода</small>
           </span>
         </NavLink>
+        <button
+          className="menu-toggle"
+          aria-label={menuOpen ? 'Закрыть меню' : 'Открыть меню'}
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          {menuOpen ? '✕' : '☰'}
+          {!menuOpen && feedbackNew > 0 && user.is_staff && <span className="menu-dot" />}
+        </button>
+        </div>
 
         <nav className="side-nav">
           <p className="nav-label">Обучение</p>
@@ -87,11 +121,11 @@ export default function Layout() {
           </div>
           {user.is_authenticated ? (
             <div className="user-card">
-              <div className="avatar">{user.display_name.charAt(0).toUpperCase()}</div>
+              <Avatar name={user.display_name} url={user.avatar_url} />
               <div className="user-meta">
                 <strong>{user.display_name}</strong>
                 <small>@{user.username}</small>
-                <NavLink to="/account" className="account-link">Сменить пароль</NavLink>
+                <NavLink to="/account" className="account-link">Мой профиль</NavLink>
               </div>
               <button className="icon-button" title="Выйти" onClick={handleLogout}>
                 ↗
@@ -116,27 +150,7 @@ export default function Layout() {
             <span className="crumb">Python Academy</span>
             <span className="crumb-sep">/</span>
             <span className="crumb current">
-              {location.pathname === '/'
-                ? 'Карта этапов'
-                : location.pathname.startsWith('/admin/feedback')
-                  ? 'Обращения'
-                  : location.pathname.startsWith('/admin')
-                  ? 'Аналитика'
-                  : location.pathname.startsWith('/progress')
-                    ? 'Прогресс'
-                    : location.pathname.startsWith('/support')
-                      ? 'Поддержка'
-                      : location.pathname.startsWith('/leaderboard')
-                        ? 'Рейтинг'
-                        : location.pathname.startsWith('/exam')
-                          ? 'Экзамен'
-                          : location.pathname.startsWith('/account')
-                            ? 'Аккаунт'
-                    : location.pathname.startsWith('/login')
-                      ? 'Вход'
-                      : location.pathname.startsWith('/register')
-                        ? 'Регистрация'
-                        : 'Обучение'}
+              {crumbFor(location.pathname)}
             </span>
           </div>
           <div className="topbar-badges">
@@ -147,7 +161,13 @@ export default function Layout() {
             {gamification.streak > 0 && (
               <span className="streak-badge">серия {gamification.streak} дн.</span>
             )}
-            <span className="topbar-avatar">{user.display_name.charAt(0).toUpperCase()}</span>
+            {user.is_authenticated ? (
+              <Link to="/account" title="Мой профиль">
+                <Avatar name={user.display_name} url={user.avatar_url} className="topbar-avatar" />
+              </Link>
+            ) : (
+              <Avatar name={user.display_name} className="topbar-avatar" />
+            )}
           </div>
         </header>
         <div className="page-content">

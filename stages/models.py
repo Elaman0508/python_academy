@@ -234,3 +234,31 @@ class Feedback(models.Model):
 
     def __str__(self):
         return f"{self.get_category_display()}: {self.message[:60]}"
+
+
+class Profile(models.Model):
+    """Extra account data. The photo lives in the database because the
+    Vercel filesystem is read-only; images are resized in the browser first."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="profile",
+        verbose_name="Пользователь",
+    )
+    bio = models.CharField("О себе", max_length=300, blank=True)
+    avatar = models.BinaryField("Фото", null=True, blank=True)
+    avatar_type = models.CharField("Тип фото", max_length=20, blank=True)
+    avatar_key = models.CharField("Ключ фото", max_length=32, blank=True, db_index=True)
+    updated_at = models.DateTimeField("Обновлено", auto_now=True)
+
+    class Meta:
+        verbose_name = "Профиль"
+        verbose_name_plural = "Профили"
+
+    def __str__(self):
+        return f"Профиль: {self.user}"
+
+    @property
+    def avatar_url(self):
+        return f"/api/avatars/{self.avatar_key}/" if self.avatar_key else None

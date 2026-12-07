@@ -13,6 +13,7 @@ import {
   YAxis,
 } from 'recharts'
 import { api } from '../api'
+import Avatar from '../components/Avatar'
 import WeakTopicsPanel from '../components/WeakTopicsPanel'
 import type { AdminAnalytics } from '../types'
 
@@ -180,7 +181,7 @@ export default function AdminPage() {
                 onClick={() => navigate(`/admin/student/${student.id}`)}
               >
                 <span className="rank">{index + 1}</span>
-                <span className="avatar small">{student.display_name.charAt(0).toUpperCase()}</span>
+                <Avatar name={student.display_name} url={student.avatar_url} size="small" />
                 <span className="leader-name">
                   <strong>{student.display_name}</strong>
                   <small>@{student.username}</small>
@@ -319,7 +320,7 @@ export default function AdminPage() {
                 <tr key={student.id}>
                   <td>
                     <div className="student-cell">
-                      <span className="avatar small">{student.display_name.charAt(0).toUpperCase()}</span>
+                      <Avatar name={student.display_name} url={student.avatar_url} size="small" />
                       <span>
                         <strong>{student.display_name}</strong>
                         <small>{student.email || `@${student.username}`}</small>

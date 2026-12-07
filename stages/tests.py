@@ -185,12 +185,60 @@ class StageSiteTests(TestCase):
         detail = self.client.get(reverse("api_stage_detail", args=[second.slug]))
         self.assertTrue(detail.json()["stage"]["locked"])
 
-    def register(self, username, password):
+    def register(self, username, password, first_name="Айбек", last_name="Асанов"):
         return self.client.post(
             reverse("api_register"),
-            data=json.dumps({"username": username, "password": password}),
+            data=json.dumps({
+                "username": username, "password": password,
+                "first_name": first_name, "last_name": last_name,
+            }),
             content_type="application/json",
         )
+
+    def test_register_requires_first_name_and_shows_full_name(self):
+        self.assertEqual(self.register("noname", "strong-pass-123", first_name="  ").status_code, 400)
+        response = self.register("named", "strong-pass-123", "  Айбек ", "Асанов")
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["user"]["display_name"], "Айбек Асанов")
+
+    def test_profile_update_and_avatar(self):
+        import base64
+        user = get_user_model().objects.create_user(username="photo", password="strong-pass-123")
+        self.assertEqual(self.client.post(reverse("api_profile"), "{}", content_type="application/json").status_code, 401)
+        self.client.force_login(user)
+        saved = self.client.post(
+            reverse("api_profile"),
+            data=json.dumps({"first_name": "Нурлан", "last_name": "", "bio": "Люблю Python"}),
+            content_type="application/json",
+        ).json()["user"]
+        self.assertEqual(saved["display_name"], "Нурлан")
+        self.assertEqual(saved["bio"], "Люблю Python")
+
+        url = reverse("api_profile_avatar")
+        png = b"\x89PNG\r\n\x1a\n" + b"0" * 100
+        def upload(content_type, raw):
+            image = f"data:{content_type};base64," + base64.b64encode(raw).decode()
+            return self.client.post(url, data=json.dumps({"image": image}), content_type="application/json")
+        self.assertEqual(upload("image/svg+xml", b"<svg/>").status_code, 400)
+        self.assertEqual(upload("image/png", b"<html>not a png</html>").status_code, 400)
+        self.assertEqual(upload("image/png", png + b"0" * 210_000).status_code, 400)
+        ok = upload("image/png", png)
+        self.assertEqual(ok.status_code, 200)
+        avatar_url = ok.json()["user"]["avatar_url"]
+        served = self.client_class().get(avatar_url)
+        self.assertEqual(served.status_code, 200)
+        self.assertEqual(served["Content-Type"], "image/png")
+        self.assertEqual(served.content, png)
+        self.assertIn("immutable", served["Cache-Control"])
+
+        StageResult.objects.create(user=user, stage=Stage.objects.get(order=1), score=50, correct=10, total=20)
+        row = self.client.get(reverse("api_leaderboard")).json()["rows"][0]
+        self.assertEqual(row["avatar_url"], avatar_url)
+        self.assertEqual(row["display_name"], "Нурлан")
+
+        removed = self.client.delete(url).json()["user"]
+        self.assertIsNone(removed["avatar_url"])
+        self.assertEqual(self.client.get(avatar_url).status_code, 404)
 
     def test_register_creates_student_and_logs_in(self):
         response = self.register("new-student", "strong-pass-123")

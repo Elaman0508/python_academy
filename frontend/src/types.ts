@@ -21,6 +21,10 @@ export interface User {
   id: number | null
   username: string
   display_name: string
+  first_name: string
+  last_name: string
+  bio: string
+  avatar_url: string | null
   email: string
   is_staff: boolean
   is_authenticated: boolean
@@ -196,6 +200,7 @@ export interface StudentRow {
   username: string
   email: string
   display_name: string
+  avatar_url: string | null
   date_joined: string
   status: string
   status_label: string
@@ -292,6 +297,7 @@ export interface LeaderRow {
   user_id?: number
   username: string
   display_name: string
+  avatar_url: string | null
   xp: number
   total_xp: number
   level: number

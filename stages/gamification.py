@@ -68,6 +68,7 @@ def leaderboard(period="all", limit=50, current_user=None):
     """Rank students (staff excluded) by XP, all time or earned in the last 7 days."""
     rows = StageResult.objects.filter(is_practice=False, user__is_staff=False).values(
         "user_id", "user__username", "user__first_name", "user__last_name",
+        "user__profile__avatar_key",
         "score", "correct", "passed", "stage_id", "created_at",
     )
     by_user = {}
@@ -95,6 +96,10 @@ def leaderboard(period="all", limit=50, current_user=None):
             "user_id": user_id,
             "username": first["user__username"],
             "display_name": name or first["user__username"],
+            "avatar_url": (
+                f'/api/avatars/{first["user__profile__avatar_key"]}/'
+                if first["user__profile__avatar_key"] else None
+            ),
             "xp": score_xp,
             "total_xp": all_xp,
             "level": level,

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useApp } from '../App'
+import Avatar from '../components/Avatar'
 import type { LeaderboardResponse, LeaderRow } from '../types'
 
 const medals = ['🥇', '🥈', '🥉']
@@ -18,7 +19,7 @@ function Row({ row, staff }: { row: LeaderRow; staff: boolean }) {
       <td className="rank-cell">{medals[row.rank - 1] ?? row.rank}</td>
       <td>
         <div className="student-cell">
-          <span className="avatar small">{row.display_name.charAt(0).toUpperCase()}</span>
+          <Avatar name={row.display_name} url={row.avatar_url} size="small" />
           {staff && row.user_id ? <Link to={`/admin/student/${row.user_id}`}>{name}</Link> : name}
           {row.is_me && <span className="me-tag">это вы</span>}
         </div>

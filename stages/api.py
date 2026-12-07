@@ -10,7 +10,10 @@ import secrets
 from django.contrib.auth import authenticate, get_user_model, login, logout, update_session_auth_hash
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.http import JsonResponse
+import base64
+import binascii
+
+from django.http import HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -18,6 +21,7 @@ from django.views.decorators.http import require_http_methods
 
 from .analytics import (
     analytics,
+    avatar_url_for,
     export_csv,
     format_duration,
     load_students,
@@ -33,6 +37,7 @@ from .models import (
     FEEDBACK_CATEGORIES,
     FEEDBACK_STATUSES,
     Feedback,
+    Profile,
     Stage,
     StageQuestion,
     StageResult,
@@ -60,12 +65,37 @@ def local(obj, field, lang):
     return ky if lang == "ky" and ky else getattr(obj, f"{field}_ru", "")
 
 
+def profile_bio(user):
+    try:
+        return user.profile.bio
+    except Profile.DoesNotExist:
+        return ""
+
+
+NAME_MAX_LENGTH = 60
+
+
+def clean_names(data):
+    """Return (first_name, last_name, error)."""
+    first = " ".join(str(data.get("first_name", "")).split())
+    last = " ".join(str(data.get("last_name", "")).split())
+    if not first:
+        return first, last, "Введите имя"
+    if len(first) > NAME_MAX_LENGTH or len(last) > NAME_MAX_LENGTH:
+        return first, last, f"Имя и фамилия — не длиннее {NAME_MAX_LENGTH} символов"
+    return first, last, None
+
+
 def user_payload(user):
     if not user.is_authenticated:
         return {
             "id": None,
             "username": "",
             "display_name": "Гость",
+            "first_name": "",
+            "last_name": "",
+            "bio": "",
+            "avatar_url": None,
             "email": "",
             "is_staff": False,
             "is_authenticated": False,
@@ -74,6 +104,10 @@ def user_payload(user):
         "id": user.pk,
         "username": user.username,
         "display_name": user.get_full_name() or user.username,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "bio": profile_bio(user),
+        "avatar_url": avatar_url_for(user),
         "email": user.email,
         "is_staff": user.is_staff,
         "is_authenticated": True,
@@ -164,6 +198,9 @@ def auth_register(request):
     User = get_user_model()
     if not username or not password:
         return JsonResponse({"error": "Введите логин и пароль"}, status=400)
+    first_name, last_name, name_error = clean_names(data)
+    if name_error:
+        return JsonResponse({"error": name_error}, status=400)
     if len(username) > 150:
         return JsonResponse({"error": "Логин слишком длинный (максимум 150 символов)"}, status=400)
     try:
@@ -179,7 +216,9 @@ def auth_register(request):
         validate_password(password, user=User(username=username))
     except ValidationError as exc:
         return JsonResponse({"error": " ".join(exc.messages)}, status=400)
-    user = User.objects.create_user(username=username, password=password)
+    user = User.objects.create_user(
+        username=username, password=password, first_name=first_name, last_name=last_name
+    )
     total = Stage.objects.filter(is_active=True).count()
     # Keep what the visitor already earned as a guest (graded on the server).
     guest_progress = get_progress(request, total)
@@ -788,4 +827,72 @@ EXAM_TICKETS_FILE = Path(__file__).resolve().parent / "data" / "exam_tickets.jso
 def exam_tickets(request):
     with EXAM_TICKETS_FILE.open(encoding="utf-8") as handle:
         return JsonResponse(json.load(handle))
+
+
+AVATAR_MAX_BYTES = 200 * 1024
+AVATAR_SIGNATURES = {
+    "image/jpeg": (b"\xff\xd8\xff",),
+    "image/png": (b"\x89PNG\r\n\x1a\n",),
+    "image/webp": (b"RIFF",),
+}
+
+
+@require_http_methods(["POST"])
+@auth_required
+def update_profile(request):
+    data = json_body(request) or {}
+    first_name, last_name, error = clean_names(data)
+    if error:
+        return JsonResponse({"error": error}, status=400)
+    bio = " ".join(str(data.get("bio", "")).split())[:300]
+    user = request.user
+    user.first_name, user.last_name = first_name, last_name
+    user.save(update_fields=["first_name", "last_name"])
+    profile, _ = Profile.objects.get_or_create(user=user)
+    profile.bio = bio
+    profile.save(update_fields=["bio", "updated_at"])
+    return JsonResponse({"user": user_payload(user)})
+
+
+@require_http_methods(["POST", "DELETE"])
+@auth_required
+def update_avatar(request):
+    profile, _ = Profile.objects.get_or_create(user=request.user)
+    if request.method == "DELETE":
+        profile.avatar, profile.avatar_type, profile.avatar_key = None, "", ""
+        profile.save(update_fields=["avatar", "avatar_type", "avatar_key", "updated_at"])
+        return JsonResponse({"user": user_payload(request.user)})
+    data = json_body(request) or {}
+    image = str(data.get("image", ""))
+    header, _, encoded = image.partition(",")
+    content_type = header.removeprefix("data:").removesuffix(";base64")
+    if content_type not in AVATAR_SIGNATURES or not header.endswith(";base64"):
+        return JsonResponse({"error": "Загрузите фото в формате JPG, PNG или WebP"}, status=400)
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError):
+        return JsonResponse({"error": "Файл повреждён"}, status=400)
+    if len(raw) > AVATAR_MAX_BYTES:
+        return JsonResponse({"error": "Фото слишком большое"}, status=400)
+    if not raw.startswith(AVATAR_SIGNATURES[content_type]) or (
+        content_type == "image/webp" and raw[8:12] != b"WEBP"
+    ):
+        return JsonResponse({"error": "Файл не похож на изображение"}, status=400)
+    profile.avatar = raw
+    profile.avatar_type = content_type
+    profile.avatar_key = secrets.token_hex(16)
+    profile.save(update_fields=["avatar", "avatar_type", "avatar_key", "updated_at"])
+    return JsonResponse({"user": user_payload(request.user)})
+
+
+@require_http_methods(["GET"])
+def avatar(request, key):
+    profile = get_object_or_404(Profile, avatar_key=key)
+    if not profile.avatar:
+        return HttpResponse(status=404)
+    response = HttpResponse(bytes(profile.avatar), content_type=profile.avatar_type)
+    # The key changes on every upload, so the image can be cached forever.
+    response["Cache-Control"] = "public, max-age=31536000, immutable"
+    response["Content-Security-Policy"] = "default-src 'none'"
+    return response
 

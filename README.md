@@ -178,7 +178,7 @@ cp ~/python-academy/db.sqlite3 ~/backups/db-$(date +%F).sqlite3
 /support                   поддержка: ошибки, вопросы, идеи
 /leaderboard               рейтинг учеников
 /exam                      экзаменационные билеты
-/account                   смена пароля
+/account                   мой профиль: фото, имя, о себе, смена пароля
 /admin/feedback            обращения учеников
 ```
 
@@ -242,6 +242,9 @@ GET  /api/admin/students/export/  CSV
 GET  /api/leaderboard/            рейтинг по XP (?period=week — за 7 дней)
 GET  /api/exam-tickets/           15 экзаменационных билетов
 POST /api/auth/password/          смена своего пароля
+POST /api/profile/                имя, фамилия, «о себе»
+POST /api/profile/avatar/         загрузить фото (DELETE — удалить)
+GET  /api/avatars/<key>/          фото профиля
 POST /api/admin/students/<id>/reset-password/  временный пароль ученику (staff)
 GET  /api/feedback/               мои обращения в поддержку
 POST /api/feedback/               новое обращение (до 5 в час)

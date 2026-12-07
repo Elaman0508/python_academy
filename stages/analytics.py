@@ -7,7 +7,14 @@ from django.db.models import Q
 from django.http import HttpResponse
 from django.utils import timezone
 
-from .models import Stage, StageResult, StudentProgress
+from .models import Profile, Stage, StageResult, StudentProgress
+
+
+def avatar_url_for(user):
+    try:
+        return user.profile.avatar_url
+    except Profile.DoesNotExist:
+        return None
 
 
 def format_duration(seconds):
@@ -86,7 +93,10 @@ def build_rows(users, stages, progress_map, results_by_user, now):
 
 
 def load_students(request):
-    users = get_user_model().objects.filter(is_active=True, is_staff=False).order_by("date_joined")
+    users = (
+        get_user_model().objects.filter(is_active=True, is_staff=False)
+        .select_related("profile").order_by("date_joined")
+    )
     query = request.GET.get("q", "").strip()
     status_filter = request.GET.get("status", "").strip()
     if query:
@@ -215,6 +225,7 @@ def serialize_row(row):
         "username": row["user"].username,
         "email": row["user"].email,
         "display_name": row["user"].get_full_name() or row["user"].username,
+        "avatar_url": avatar_url_for(row["user"]),
         "date_joined": row["user"].date_joined.isoformat(),
         "status": row["status"],
         "status_label": row["status_label"],

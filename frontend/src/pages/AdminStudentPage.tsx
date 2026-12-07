@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts'
 import { api } from '../api'
+import Avatar from '../components/Avatar'
 import WeakTopicsPanel from '../components/WeakTopicsPanel'
 import type { AdminStudentResponse } from '../types'
 
@@ -52,7 +53,7 @@ export default function AdminStudentPage() {
 
       <section className="student-hero panel">
         <div className="student-identity">
-          <span className="avatar huge">{student.display_name.charAt(0).toUpperCase()}</span>
+          <Avatar name={student.display_name} url={student.avatar_url} size="huge" />
           <div>
             <span className="eyebrow">Профиль студента</span>
             <h1>{student.display_name}</h1>

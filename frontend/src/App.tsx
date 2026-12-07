@@ -27,7 +27,7 @@ interface AppContextValue {
   loading: boolean
   refresh: () => Promise<void>
   login: (username: string, password: string) => Promise<User>
-  register: (username: string, password: string) => Promise<User>
+  register: (body: { username: string; password: string; first_name: string; last_name: string }) => Promise<User>
   logout: () => Promise<void>
   changeLang: (lang: Lang) => Promise<void>
 }
@@ -38,6 +38,10 @@ const emptyUser: User = {
   id: null,
   username: '',
   display_name: 'Гость',
+  first_name: '',
+  last_name: '',
+  bio: '',
+  avatar_url: null,
   email: '',
   is_staff: false,
   is_authenticated: false,
@@ -83,8 +87,8 @@ export default function App() {
     return result.user
   }, [])
 
-  const register = useCallback(async (username: string, password: string) => {
-    const result = await api.register(username, password)
+  const register = useCallback(async (body: { username: string; password: string; first_name: string; last_name: string }) => {
+    const result = await api.register(body)
     setBoot(await api.bootstrap())
     return result.user
   }, [])
