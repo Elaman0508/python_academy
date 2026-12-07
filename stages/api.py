@@ -729,9 +729,13 @@ def leaderboard_view(request):
     for row in rows.values():
         row["is_me"] = request.user.is_authenticated and row["user_id"] == request.user.pk
     if not request.user.is_staff:
-        # Only staff need user ids (to open a profile); students see names only.
+        # Only staff need user ids (to open a profile); students see names only,
+        # and logins that are e-mail addresses lose their domain.
         for row in rows.values():
             row.pop("user_id", None)
+            for key in ("username", "display_name"):
+                if "@" in row[key]:
+                    row[key] = row[key].split("@", 1)[0]
     return JsonResponse({"period": period, **data})
 
 

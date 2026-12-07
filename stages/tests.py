@@ -315,8 +315,16 @@ class StageSiteTests(TestCase):
         self.assertEqual([row["username"] for row in week["rows"]], ["ann", "bob"])
         self.assertEqual(week["rows"][1]["xp"], 10 * 10 + 50)
 
+        mail = User.objects.create_user(username="kid@example.com", password="strong-pass-123")
+        self.make_result(mail, 10, False)
+        public = self.client_class().get(reverse("api_leaderboard")).json()
+        self.assertIn("kid", [row["username"] for row in public["rows"]])
+        self.assertNotIn("example.com", json.dumps(public))
+
         self.client.force_login(boss)
-        self.assertIn("user_id", self.client.get(reverse("api_leaderboard")).json()["rows"][0])
+        staff_view = self.client.get(reverse("api_leaderboard")).json()
+        self.assertIn("user_id", staff_view["rows"][0])
+        self.assertIn("kid@example.com", [row["username"] for row in staff_view["rows"]])
 
     def test_staff_resets_student_password(self):
         User = get_user_model()
