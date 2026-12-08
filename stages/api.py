@@ -156,6 +156,12 @@ def serialize_question(item, lang, with_answer=False):
     return payload
 
 
+def duels_my_turn(user):
+    from .arena import duels_my_turn as count  # arena imports this module
+
+    return count(user)
+
+
 @require_http_methods(["GET"])
 def bootstrap(request):
     get_token(request)
@@ -172,6 +178,7 @@ def bootstrap(request):
         "feedback_new": (
             Feedback.objects.filter(status="new").count() if request.user.is_staff else 0
         ),
+        "duels_my_turn": duels_my_turn(request.user),
     })
 
 

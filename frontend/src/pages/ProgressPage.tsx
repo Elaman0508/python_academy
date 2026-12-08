@@ -91,10 +91,13 @@ export default function ProgressPage() {
               <span className="eyebrow">Достижения</span>
               <h2>Ваши значки</h2>
             </div>
+            <span className="muted">
+              {gamification.badges.filter((badge) => badge.earned).length} из {gamification.badges.length}
+            </span>
           </div>
           <div className="badge-list">
             {gamification.badges.map((badge) => (
-              <div key={badge.name} className="badge-item" title={badge.hint}>
+              <div key={badge.code} className={`badge-item${badge.earned ? '' : ' locked'}`} title={badge.hint}>
                 <span>{badge.icon}</span>
                 <div>
                   <strong>{badge.name}</strong>

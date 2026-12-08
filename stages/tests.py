@@ -5,7 +5,8 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Feedback, Stage, StageAssignment, StageQuestion, StageResult, StudentProgress
+from .gamification import XP_DAILY_CORRECT, XP_DUEL_PLAYED, XP_DUEL_WIN
+from .models import DailyQuestion, Duel, Feedback, Stage, StageAssignment, StageQuestion, StageResult, StudentProgress
 from .utils import SESSION_ATTEMPT_KEY, SESSION_PROGRESS_KEY, sanitize_progress
 
 
@@ -140,7 +141,7 @@ class StageSiteTests(TestCase):
         gamification = data["gamification"]
         self.assertEqual(gamification["xp"], 490)
         self.assertEqual(gamification["streak"], 1)
-        self.assertTrue(any(badge["name"] == "Первый тест" for badge in gamification["badges"]))
+        self.assertTrue(any(badge["name"] == "Первый тест" and badge["earned"] for badge in gamification["badges"]))
 
     def test_practice_retry_does_not_change_progress_or_xp(self):
         user = get_user_model().objects.create_user(username="trainer", password="strong-pass-123")
@@ -511,3 +512,108 @@ class StageSiteTests(TestCase):
 
     def _slug(self):
         return Stage.objects.get(order=1).slug
+
+
+class ArenaTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_stages", "--reset", verbosity=0)
+        call_command("import_stage_questions", "--stage", "1", "--reset", verbosity=0)
+
+    def setUp(self):
+        users = get_user_model().objects
+        self.alice = users.create_user(username="alice", password="strong-pass-123")
+        self.bob = users.create_user(username="bob@mail.com", password="strong-pass-123")
+
+    def post(self, name, args=None, body=None):
+        return self.client.post(
+            reverse(name, args=args or []), data=json.dumps(body or {}), content_type="application/json"
+        )
+
+    def test_daily_question_is_the_same_and_answered_once(self):
+        first = self.client.get(reverse("api_daily")).json()
+        self.assertNotIn("correct", first["question"])
+        self.assertEqual(self.post("api_daily", body={"answer": ["a"]}).status_code, 401)
+
+        self.client.force_login(self.alice)
+        again = self.client.get(reverse("api_daily")).json()
+        self.assertEqual(first["question"]["id"], again["question"]["id"])
+        daily = DailyQuestion.objects.get()
+        correct = daily.snapshot["correct"]
+        answered = self.post("api_daily", body={"answer": correct})
+        self.assertEqual(answered.status_code, 200)
+        data = answered.json()
+        self.assertTrue(data["answer"]["is_correct"])
+        self.assertEqual(data["question"]["correct"], correct)
+        self.assertEqual(data["gamification"]["xp"], XP_DAILY_CORRECT)
+        self.assertEqual(data["gamification"]["streak"], 1)
+        self.assertEqual(self.post("api_daily", body={"answer": correct}).status_code, 409)
+
+    def play(self, user, duel_id, correct_count):
+        self.client.force_login(user)
+        start = self.post("api_duel_start", [duel_id])
+        self.assertEqual(start.status_code, 200)
+        self.assertNotIn("correct", start.json()["questions"][0])
+        duel = Duel.objects.get(pk=duel_id)
+        answers = {}
+        for index, item in enumerate(duel.questions):
+            if index < correct_count:
+                answers[str(item["id"])] = item["correct"]
+            else:
+                answers[str(item["id"])] = [
+                    next(o["key"] for o in item["options"] if o["key"] not in item["correct"])
+                ]
+        return self.post("api_duel_submit", [duel_id], {"answers": answers})
+
+    def test_duel_flow_gives_xp_to_the_winner(self):
+        self.client.force_login(self.alice)
+        self.assertEqual(self.post("api_duels", body={"opponent": self.alice.pk}).status_code, 400)
+        created = self.post("api_duels", body={"opponent": self.bob.pk})
+        self.assertEqual(created.status_code, 201)
+        duel = created.json()["duel"]
+        self.assertEqual(duel["total"], 10)
+        self.assertEqual(duel["rival"]["username"], "bob")  # e-mail domain hidden
+
+        mine = self.play(self.alice, duel["id"], 8).json()["duel"]
+        self.assertEqual(mine["status"], "pending")
+        self.assertEqual(mine["me"]["correct"], 8)
+        self.assertEqual(len(mine["review"]), 10)
+
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.get(reverse("api_bootstrap")).json()["duels_my_turn"], 1)
+        listed = self.client.get(reverse("api_duels")).json()["active"][0]
+        self.assertIsNone(listed["them"]["correct"])  # no peeking before playing
+
+        result = self.play(self.bob, duel["id"], 5).json()
+        self.assertEqual(result["duel"]["outcome"], "loss")
+        self.assertEqual(result["gamification"]["xp"], XP_DUEL_PLAYED)
+        self.assertEqual(self.post("api_duel_submit", [duel["id"]], {"answers": {}}).status_code, 409)
+
+        self.client.force_login(self.alice)
+        alice = self.client.get(reverse("api_duel_detail", args=[duel["id"]])).json()["duel"]
+        self.assertEqual(alice["outcome"], "win")
+        board = self.client.get(reverse("api_leaderboard")).json()["rows"]
+        self.assertEqual(board[0]["username"], "alice")
+        self.assertEqual(board[0]["xp"], XP_DUEL_PLAYED + XP_DUEL_WIN)
+        self.assertIn("Дуэлянт", [badge["name"] for badge in board[0]["badges"]])
+
+    def test_outsider_cannot_see_or_play_a_duel(self):
+        self.client.force_login(self.alice)
+        duel_id = self.post("api_duels", body={"opponent": self.bob.pk}).json()["duel"]["id"]
+        stranger = get_user_model().objects.create_user(username="eve", password="strong-pass-123")
+        self.client.force_login(stranger)
+        self.assertEqual(self.client.get(reverse("api_duel_detail", args=[duel_id])).status_code, 404)
+        self.assertEqual(self.post("api_duel_start", [duel_id]).status_code, 404)
+
+    def test_opponent_can_decline(self):
+        self.client.force_login(self.alice)
+        duel_id = self.post("api_duels", body={"opponent": self.bob.pk}).json()["duel"]["id"]
+        self.assertEqual(self.post("api_duel_decline", [duel_id]).status_code, 409)
+        self.client.force_login(self.bob)
+        self.assertEqual(self.post("api_duel_decline", [duel_id]).json()["duel"]["status"], "declined")
+
+    def test_badges_list_shows_locked_and_earned(self):
+        self.client.force_login(self.alice)
+        badges = self.client.get(reverse("api_bootstrap")).json()["gamification"]["badges"]
+        self.assertGreaterEqual(len(badges), 14)
+        self.assertFalse(any(badge["earned"] for badge in badges))

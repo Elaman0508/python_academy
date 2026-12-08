@@ -1015,3 +1015,59 @@ a {
   .photo-actions { justify-items: center; }
   .data-table { font-size: 12px; }
 }
+
+/* Badges collection */
+.badge-item.locked { filter: grayscale(1); opacity: 0.38; }
+.badge-item span { font-size: 15px; }
+.badge-more { align-self: center; color: var(--violet); font-size: 11px; font-weight: 700; margin-left: 4px; }
+.row-badges { display: flex; flex-wrap: wrap; gap: 2px; margin: 4px 0 0 40px; font-size: 13px; }
+.row-badges small { color: var(--muted); font-size: 10px; align-self: center; }
+.muted.small { font-size: 11px; }
+
+/* Question of the day */
+.daily-card { border: 1px solid rgba(139, 124, 255, 0.35); background: linear-gradient(120deg, rgba(139, 124, 255, 0.1), rgba(18, 24, 43, 0.92) 55%); margin-bottom: 18px; }
+.daily-card.solved { border-color: rgba(69, 224, 176, 0.45); }
+.daily-card.missed { border-color: rgba(255, 122, 144, 0.4); }
+.daily-head { align-items: flex-start; display: flex; gap: 14px; justify-content: space-between; }
+.daily-head h2 { font-size: 16px; line-height: 1.5; margin: 6px 0 10px; }
+.daily-reward { background: rgba(245, 200, 107, 0.14); border: 1px solid rgba(245, 200, 107, 0.3); border-radius: 999px; color: var(--amber); flex: 0 0 auto; font-size: 11px; font-weight: 800; padding: 6px 10px; }
+.daily-options { margin: 12px 0; }
+.option.correct { background: rgba(69, 224, 176, 0.12); border-color: var(--teal); }
+.option.wrong { background: rgba(255, 122, 144, 0.12); border-color: var(--rose); }
+.option:disabled { cursor: default; }
+.daily-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; }
+.daily-result strong { display: block; margin-bottom: 4px; }
+
+/* Duels */
+.duel-kpis { margin-bottom: 18px; }
+.duels-page .panel { margin-bottom: 16px; }
+.duel-list { display: grid; gap: 8px; }
+.duel-row { align-items: center; background: rgba(255, 255, 255, 0.025); border: 1px solid var(--border); border-left: 3px solid var(--border); border-radius: 12px; display: grid; gap: 12px; grid-template-columns: auto 1fr auto auto; padding: 10px 12px; }
+.duel-row.my-turn { border-left-color: var(--violet); background: rgba(139, 124, 255, 0.08); }
+.duel-row.win { border-left-color: var(--teal); }
+.duel-row.loss { border-left-color: var(--rose); }
+.duel-row.draw { border-left-color: var(--amber); }
+.duel-who strong, .duel-score strong { display: block; font-size: 13px; }
+.duel-who small, .duel-score small { color: var(--muted); font-size: 10px; }
+.duel-score { text-align: center; }
+.duel-score strong { font-size: 16px; }
+.duel-actions { align-items: center; display: flex; gap: 6px; justify-content: flex-end; }
+.duel-board { margin-bottom: 18px; text-align: center; }
+.duel-board h1 { margin: 6px 0 12px; }
+.duel-board p { margin: 0 auto 14px; max-width: 560px; }
+.duel-board .hero-actions { justify-content: center; }
+.duel-board.win { border-color: rgba(69, 224, 176, 0.45); }
+.duel-board.loss { border-color: rgba(255, 122, 144, 0.4); }
+.duel-versus { align-items: center; display: flex; gap: 24px; justify-content: center; margin: 18px 0; }
+.duel-versus > div { align-items: center; display: flex; flex-direction: column; gap: 6px; min-width: 120px; }
+.duel-versus small { color: var(--muted); font-size: 11px; }
+.duel-big { font-size: 30px; font-weight: 800; letter-spacing: -0.04em; }
+.duel-vs { color: var(--violet); font-size: 18px; font-weight: 900; }
+
+@media (max-width: 640px) {
+  .duel-row { grid-template-columns: auto 1fr auto; }
+  .duel-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .duel-versus { gap: 10px; }
+  .duel-versus > div { min-width: 0; }
+  .daily-head { flex-direction: column; }
+}

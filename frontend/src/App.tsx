@@ -4,6 +4,8 @@ import { api } from './api'
 import type { Bootstrap, Gamification, Lang, User } from './types'
 import AccountPage from './pages/AccountPage'
 import AdminFeedbackPage from './pages/AdminFeedbackPage'
+import DuelPage from './pages/DuelPage'
+import DuelsPage from './pages/DuelsPage'
 import ExamTicketsPage from './pages/ExamTicketsPage'
 import LeaderboardPage from './pages/LeaderboardPage'
 import AdminPage from './pages/AdminPage'
@@ -24,6 +26,7 @@ interface AppContextValue {
   gamification: Gamification
   lang: Lang
   feedbackNew: number
+  duelsMyTurn: number
   loading: boolean
   refresh: () => Promise<void>
   login: (username: string, password: string) => Promise<User>
@@ -108,6 +111,7 @@ export default function App() {
     gamification: boot?.gamification ?? emptyGamification,
     lang: boot?.lang ?? 'ru',
     feedbackNew: boot?.feedback_new ?? 0,
+    duelsMyTurn: boot?.duels_my_turn ?? 0,
     loading,
     refresh,
     login,
@@ -138,6 +142,8 @@ export default function App() {
           <Route path="progress" element={<ProgressPage />} />
           <Route path="support" element={<SupportPage />} />
           <Route path="leaderboard" element={<LeaderboardPage />} />
+          <Route path="duels" element={<DuelsPage />} />
+          <Route path="duels/:id" element={<DuelPage />} />
           <Route path="exam" element={<ExamTicketsPage />} />
           <Route path="account" element={<AccountPage />} />
           <Route

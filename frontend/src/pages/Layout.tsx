@@ -9,6 +9,7 @@ const crumbs: [string, string][] = [
   ['/progress', 'Прогресс'],
   ['/support', 'Поддержка'],
   ['/leaderboard', 'Рейтинг'],
+  ['/duels', 'Дуэли'],
   ['/exam', 'Экзамен'],
   ['/account', 'Профиль'],
   ['/login', 'Вход'],
@@ -24,12 +25,13 @@ const nav = [
   { to: '/', label: 'Карта этапов', hint: 'Главная' },
   { to: '/progress', label: 'Мой прогресс', hint: 'Статистика' },
   { to: '/leaderboard', label: 'Рейтинг', hint: 'Лучшие ученики' },
+  { to: '/duels', label: 'Дуэли', hint: 'Сразись с одноклассником' },
   { to: '/exam', label: 'Экзамен', hint: 'Билеты для устного экзамена' },
   { to: '/support', label: 'Поддержка', hint: 'Ошибки и идеи' },
 ]
 
 export default function Layout() {
-  const { user, gamification, lang, feedbackNew, logout, changeLang } = useApp()
+  const { user, gamification, lang, feedbackNew, duelsMyTurn, logout, changeLang } = useApp()
   const navigate = useNavigate()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -60,7 +62,7 @@ export default function Layout() {
           onClick={() => setMenuOpen((open) => !open)}
         >
           {menuOpen ? '✕' : '☰'}
-          {!menuOpen && feedbackNew > 0 && user.is_staff && <span className="menu-dot" />}
+          {!menuOpen && ((feedbackNew > 0 && user.is_staff) || duelsMyTurn > 0) && <span className="menu-dot" />}
         </button>
         </div>
 
@@ -78,6 +80,7 @@ export default function Layout() {
                 {item.label}
                 <small>{item.hint}</small>
               </span>
+              {item.to === '/duels' && duelsMyTurn > 0 && <span className="nav-count">{duelsMyTurn}</span>}
             </NavLink>
           ))}
 

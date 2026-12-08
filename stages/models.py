@@ -262,3 +262,99 @@ class Profile(models.Model):
     @property
     def avatar_url(self):
         return f"/api/avatars/{self.avatar_key}/" if self.avatar_key else None
+
+
+class DailyQuestion(models.Model):
+    """One question per day, the same for every student. The snapshot keeps
+    the option order fixed for the whole day."""
+
+    date = models.DateField("Дата", unique=True)
+    question = models.ForeignKey(
+        StageQuestion, on_delete=models.CASCADE, related_name="daily_uses", verbose_name="Вопрос"
+    )
+    snapshot = models.JSONField("Снимок вопроса", default=dict)
+
+    class Meta:
+        ordering = ["-date"]
+        verbose_name = "Вопрос дня"
+        verbose_name_plural = "Вопросы дня"
+
+    def __str__(self):
+        return f"{self.date}: {self.question}"
+
+
+class DailyAnswer(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="daily_answers", verbose_name="Ученик",
+    )
+    daily = models.ForeignKey(
+        DailyQuestion, on_delete=models.CASCADE, related_name="answers", verbose_name="Вопрос дня"
+    )
+    selected = models.JSONField("Ответ", default=list)
+    is_correct = models.BooleanField("Верно", default=False)
+    created_at = models.DateTimeField("Ответил", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "daily"], name="one_daily_answer_per_user"),
+        ]
+        verbose_name = "Ответ на вопрос дня"
+        verbose_name_plural = "Ответы на вопрос дня"
+
+
+DUEL_STATUSES = [
+    ("pending", "Ждёт соперника"),
+    ("finished", "Завершена"),
+    ("declined", "Отклонена"),
+    ("expired", "Истекла"),
+]
+
+
+class Duel(models.Model):
+    """Two students answer the same questions; more correct answers wins,
+    a tie is broken by time."""
+
+    challenger = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="duels_sent", verbose_name="Кто вызвал",
+    )
+    opponent = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="duels_received", verbose_name="Соперник",
+    )
+    stage = models.ForeignKey(Stage, on_delete=models.CASCADE, related_name="duels", verbose_name="Этап")
+    questions = models.JSONField("Вопросы", default=list)
+    status = models.CharField("Статус", max_length=20, choices=DUEL_STATUSES, default="pending")
+    challenger_started_at = models.DateTimeField(null=True, blank=True)
+    challenger_finished_at = models.DateTimeField(null=True, blank=True)
+    challenger_correct = models.PositiveSmallIntegerField(null=True, blank=True)
+    challenger_seconds = models.PositiveIntegerField(null=True, blank=True)
+    challenger_answers = models.JSONField(default=dict, blank=True)
+    opponent_started_at = models.DateTimeField(null=True, blank=True)
+    opponent_finished_at = models.DateTimeField(null=True, blank=True)
+    opponent_correct = models.PositiveSmallIntegerField(null=True, blank=True)
+    opponent_seconds = models.PositiveIntegerField(null=True, blank=True)
+    opponent_answers = models.JSONField(default=dict, blank=True)
+    winner = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="duels_won", verbose_name="Победитель",
+    )
+    created_at = models.DateTimeField("Создана", auto_now_add=True)
+    finished_at = models.DateTimeField("Завершена", null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Дуэль"
+        verbose_name_plural = "Дуэли"
+
+    def __str__(self):
+        return f"{self.challenger} vs {self.opponent} ({self.status})"
+
+    def role_of(self, user):
+        if user.pk == self.challenger_id:
+            return "challenger"
+        if user.pk == self.opponent_id:
+            return "opponent"
+        return None

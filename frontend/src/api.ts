@@ -8,6 +8,11 @@ import type {
   AdminStudentResponse,
   Attempt,
   Bootstrap,
+  DailyResponse,
+  Duel,
+  DuelsResponse,
+  Gamification,
+  Question,
   Lang,
   ProgressResponse,
   StageDetail,
@@ -78,6 +83,16 @@ export const api = {
   },
   leaderboard: (period: 'all' | 'week' = 'all') =>
     request<LeaderboardResponse>(`/api/leaderboard/${period === 'week' ? '?period=week' : ''}`),
+  daily: () => request<DailyResponse>('/api/daily/'),
+  answerDaily: (answer: string[]) => post<DailyResponse>('/api/daily/', { answer }),
+  duels: () => request<DuelsResponse>('/api/duels/'),
+  createDuel: (opponent: number) => post<{ duel: Duel }>('/api/duels/', { opponent }),
+  duel: (id: number) => request<{ duel: Duel }>(`/api/duels/${id}/`),
+  startDuel: (id: number) =>
+    post<{ duel: Duel; started_at: string; questions: Question[] }>(`/api/duels/${id}/start/`),
+  submitDuel: (id: number, answers: Record<string, string[]>) =>
+    post<{ duel: Duel; gamification: Gamification }>(`/api/duels/${id}/submit/`, { answers }),
+  declineDuel: (id: number) => post<{ duel: Duel }>(`/api/duels/${id}/decline/`),
   examTickets: () => request<ExamTicketsResponse>('/api/exam-tickets/'),
   changePassword: (old_password: string, new_password: string) =>
     post<{ ok: boolean }>('/api/auth/password/', { old_password, new_password }),

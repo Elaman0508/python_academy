@@ -1,12 +1,16 @@
 import { useEffect, useState, type CSSProperties } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
+import { useApp } from '../App'
+import DailyQuestion from '../components/DailyQuestion'
 import type { StagesResponse } from '../types'
 
 export default function MapPage() {
   const [data, setData] = useState<StagesResponse | null>(null)
   const [error, setError] = useState('')
   const navigate = useNavigate()
+  // Live values from the app context: they update after the daily question.
+  const { gamification } = useApp()
 
   useEffect(() => {
     api.stages().then(setData).catch((err) => setError(err.message))
@@ -15,7 +19,8 @@ export default function MapPage() {
   if (error) return <div className="error-state">{error}</div>
   if (!data) return <div className="skeleton-page" />
 
-  const { progress, stages, user, gamification } = data
+  const { progress, stages, user } = data
+  const earnedBadges = gamification.badges.filter((badge) => badge.earned)
 
   return (
     <div className="page map-page">
@@ -76,6 +81,8 @@ export default function MapPage() {
         </div>
       </section>
 
+      <DailyQuestion />
+
       <section className="panel gamification-panel">
         <div className="gamification-level">
           <span className="level-orb">{gamification.level}</span>
@@ -101,14 +108,18 @@ export default function MapPage() {
           </div>
         </div>
         <div className="badge-list">
-          {gamification.badges.length ? gamification.badges.map((badge) => (
-            <div key={badge.name} className="badge-item" title={badge.hint}>
+          {earnedBadges.map((badge) => (
+            <div key={badge.code} className="badge-item" title={badge.hint}>
               <span>{badge.icon}</span>
               <small>{badge.name}</small>
             </div>
-          )) : (
+          ))}
+          {!earnedBadges.length && (
             <p className="muted">Проходите тесты, чтобы получать первые значки.</p>
           )}
+          <Link to="/progress" className="badge-more">
+            Значки: {earnedBadges.length} из {gamification.badges.length} →
+          </Link>
         </div>
       </section>
 

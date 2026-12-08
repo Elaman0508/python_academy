@@ -1,9 +1,11 @@
 export type Lang = 'ru' | 'ky'
 
 export interface Badge {
+  code: string
   name: string
   hint: string
   icon: string
+  earned: boolean
 }
 
 export interface Gamification {
@@ -40,6 +42,7 @@ export interface Bootstrap {
     total_stages: number
   }
   feedback_new: number
+  duels_my_turn: number
 }
 
 export interface StageSummary {
@@ -305,6 +308,8 @@ export interface LeaderRow {
   passed: number
   streak: number
   is_me: boolean
+  challenge_id: number
+  badges: { icon: string; name: string }[]
 }
 
 export interface LeaderboardResponse {
@@ -324,4 +329,48 @@ export interface ExamTicketsResponse {
   description: string
   note: string
   tickets: ExamTicket[]
+}
+
+export interface DailyResponse {
+  date: string
+  stage: string
+  question: Question
+  answer: { selected: string[]; is_correct: boolean; xp: number } | null
+  stats: { answers: number; correct_percent: number }
+  xp: { correct: number; wrong: number }
+  gamification?: Gamification
+}
+
+export interface DuelSide {
+  started: boolean
+  finished: boolean
+  correct: number | null
+  seconds: number | null
+  duration: string | null
+}
+
+export interface Duel {
+  id: number
+  role: 'challenger' | 'opponent'
+  status: 'pending' | 'finished' | 'declined' | 'expired'
+  status_label: string
+  stage: string
+  total: number
+  created_at: string
+  expires_at: string
+  rival: { display_name: string; username: string; avatar_url: string | null }
+  me: DuelSide
+  them: DuelSide
+  outcome: 'win' | 'loss' | 'draw' | null
+  xp: number
+  can_play: boolean
+  can_decline: boolean
+  review?: Question[]
+}
+
+export interface DuelsResponse {
+  active: Duel[]
+  history: Duel[]
+  wins: number
+  xp: { played: number; win: number; draw: number }
 }
