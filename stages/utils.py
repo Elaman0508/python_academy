@@ -49,7 +49,10 @@ def db_progress(user, total):
 def get_progress(request, total=None):
     total = total if total is not None else 0
     local = sanitize_progress(request.session.get(SESSION_PROGRESS_KEY, {}), total)
-    return merge_progress(local, db_progress(request.user, total), total)
+    progress = merge_progress(local, db_progress(request.user, total), total)
+    # The teacher (staff) can open every stage without passing the previous one.
+    progress["open_all"] = bool(getattr(request.user, "is_staff", False))
+    return progress
 
 
 def persist_progress(user, progress, total):
@@ -93,7 +96,7 @@ def record_result(user, stage, result, duration_seconds=None, is_practice=False)
 
 
 def is_unlocked(progress, order):
-    return order == 1 or (order - 1) in progress["passed"]
+    return progress.get("open_all") or order == 1 or (order - 1) in progress["passed"]
 
 
 def pick_questions(request, stage):

@@ -47,6 +47,15 @@ class StageSiteTests(TestCase):
         self.assertEqual(start.status_code, 403)
         self.assertNotIn(SESSION_ATTEMPT_KEY, self.client.session)
 
+    def test_staff_can_open_any_stage(self):
+        get_user_model().objects.create_user(username="teacher-open", password="strong-pass-123", is_staff=True)
+        self.client.login(username="teacher-open", password="strong-pass-123")
+        second = Stage.objects.get(order=2)
+        detail = self.client.get(reverse("api_stage_detail", args=[second.slug]))
+        self.assertFalse(detail.json()["stage"]["locked"])
+        start = self.client.post(reverse("api_stage_start", args=[second.slug]))
+        self.assertEqual(start.status_code, 200)
+
     def test_test_has_twenty_unique_questions(self):
         first = Stage.objects.get(order=1)
         response = self.client.post(reverse("api_stage_start", args=[first.slug]))

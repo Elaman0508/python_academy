@@ -1,12 +1,28 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Cell, Pie, PieChart, ResponsiveContainer } from 'recharts'
+import { api } from '../api'
 import type { SubmitResponse } from '../types'
 
 export default function ResultPage() {
   const { slug = '' } = useParams()
   const navigate = useNavigate()
   const [result, setResult] = useState<SubmitResponse | null>(null)
+  const [restarting, setRestarting] = useState(false)
+  const [restartError, setRestartError] = useState('')
+
+  // A new attempt must be started on the server; the old one is finished.
+  const restart = async () => {
+    setRestarting(true)
+    setRestartError('')
+    try {
+      await api.start(slug)
+      navigate(`/stage/${slug}/test`)
+    } catch (err) {
+      setRestartError((err as Error).message)
+      setRestarting(false)
+    }
+  }
 
   useEffect(() => {
     const raw = sessionStorage.getItem(`stage-result-${slug}`)
@@ -76,13 +92,14 @@ export default function ResultPage() {
                 Следующий этап <span>→</span>
               </button>
             )}
-            <button className="ghost-button" onClick={() => navigate(`/stage/${slug}/test`)}>
-              Пройти ещё раз
+            <button className="ghost-button" onClick={restart} disabled={restarting}>
+              {restarting ? 'Готовим вопросы…' : 'Пройти ещё раз'}
             </button>
             <button className="ghost-button" onClick={() => navigate('/progress')}>
               Мой прогресс
             </button>
           </div>
+          {restartError && <div className="inline-error">{restartError}</div>}
         </div>
       </section>
 
