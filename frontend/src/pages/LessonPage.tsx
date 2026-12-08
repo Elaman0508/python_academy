@@ -9,6 +9,22 @@ export default function LessonPage() {
   const [data, setData] = useState<StageDetail | null>(null)
   const [error, setError] = useState('')
   const [starting, setStarting] = useState(false)
+  const storageKey = `tickets-done-${slug}`
+  const [doneTickets, setDoneTickets] = useState<number[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(storageKey) || '[]') as number[]
+    } catch {
+      return []
+    }
+  })
+
+  const toggleTicket = (id: number) => {
+    setDoneTickets((current) => {
+      const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
+      localStorage.setItem(storageKey, JSON.stringify(next))
+      return next
+    })
+  }
 
   useEffect(() => {
     api.stage(slug).then(setData).catch((err) => setError(err.message))
@@ -83,22 +99,33 @@ export default function LessonPage() {
         </article>
 
         <aside className="panel tasks-panel">
-          <h2>Практика</h2>
-          <p className="muted">Закрепите материал перед тестом.</p>
-          <div className="task-list">
-            {assignments.map((item, index) => (
-              <details key={item.id} className="task-item">
-                <summary>
-                  <span>{String(index + 1).padStart(2, '0')}</span>
-                  {item.title}
-                </summary>
-                <p>{item.description}</p>
-                {item.hint && <p className="hint"><strong>Подсказка:</strong> {item.hint}</p>}
-                {item.answer && <p className="answer"><strong>Ответ:</strong> {item.answer}</p>}
-              </details>
-            ))}
-            {!assignments.length && <p className="muted">Для этого этапа заданий нет.</p>}
+          <h2>Билеты практики</h2>
+          <p className="muted">Решите каждый билет сами в редакторе кода, затем отметьте его. Ответов здесь нет — только честная практика.</p>
+          <div className="ticket-list">
+            {assignments.map((item, index) => {
+              const done = doneTickets.includes(item.id)
+              return (
+                <div key={item.id} className={`ticket${done ? ' done' : ''}`}>
+                  <div className="ticket-head">
+                    <span className="ticket-number">Билет № {String(index + 1).padStart(2, '0')}</span>
+                    <button className={`ticket-toggle${done ? ' on' : ''}`} onClick={() => toggleTicket(item.id)}>
+                      {done ? '✓ Решено' : 'Отметить решённым'}
+                    </button>
+                  </div>
+                  <strong className="ticket-title">{item.title}</strong>
+                  {item.description && <p>{item.description}</p>}
+                  {item.hint && <p className="hint"><strong>Подсказка (видит только учитель):</strong> {item.hint}</p>}
+                  {item.answer && <p className="answer"><strong>Ответ (видит только учитель):</strong> {item.answer}</p>}
+                </div>
+              )
+            })}
+            {!assignments.length && <p className="muted">Для этого этапа билетов нет.</p>}
           </div>
+          {assignments.length > 0 && (
+            <div className="ticket-progress">
+              Решено {assignments.filter((item) => doneTickets.includes(item.id)).length} из {assignments.length}
+            </div>
+          )}
         </aside>
       </div>
 

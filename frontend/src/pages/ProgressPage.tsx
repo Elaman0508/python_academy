@@ -10,6 +10,7 @@ import {
   YAxis,
 } from 'recharts'
 import { api } from '../api'
+import AchievementGrid from '../components/AchievementGrid'
 import WeakTopicsPanel from '../components/WeakTopicsPanel'
 import type { ProgressResponse, WeakTopic } from '../types'
 
@@ -73,9 +74,9 @@ export default function ProgressPage() {
           <small>уникальных заданий</small>
         </div>
         <div className="kpi-card accent-violet">
-          <span>Уровень · XP</span>
-          <strong>{gamification.level}</strong>
-          <small>{gamification.xp} XP · {gamification.level_name}</small>
+          <span>Ранг · XP</span>
+          <strong>{gamification.rank.title}</strong>
+          <small>{gamification.xp} XP</small>
         </div>
         <div className="kpi-card accent-rose">
           <span>Серия</span>
@@ -89,23 +90,13 @@ export default function ProgressPage() {
           <div className="panel-head">
             <div>
               <span className="eyebrow">Достижения</span>
-              <h2>Ваши значки</h2>
+              <h2>Достижения</h2>
             </div>
             <span className="muted">
               {gamification.badges.filter((badge) => badge.earned).length} из {gamification.badges.length}
             </span>
           </div>
-          <div className="badge-list">
-            {gamification.badges.map((badge) => (
-              <div key={badge.code} className={`badge-item${badge.earned ? '' : ' locked'}`} title={badge.hint}>
-                <span>{badge.icon}</span>
-                <div>
-                  <strong>{badge.name}</strong>
-                  <small className="muted">{badge.hint}</small>
-                </div>
-              </div>
-            ))}
-          </div>
+          <AchievementGrid badges={gamification.badges} />
         </section>
       )}
 

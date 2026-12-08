@@ -1,11 +1,23 @@
 export type Lang = 'ru' | 'ky'
 
+export interface Rank {
+  code: string
+  name: string
+  division: string
+  title: string
+}
+
 export interface Badge {
   code: string
   name: string
   hint: string
-  icon: string
+  tier: number
+  tier_name: string
+  value: number
+  goal: number
+  goals: number[]
   earned: boolean
+  maxed: boolean
 }
 
 export interface Gamification {
@@ -16,6 +28,8 @@ export interface Gamification {
   xp_to_next: number
   level_progress: number
   streak: number
+  rank: Rank
+  next_rank?: string
   badges: Badge[]
 }
 
@@ -82,8 +96,8 @@ export interface Assignment {
   order: number
   title: string
   description: string
-  hint: string
-  answer: string
+  hint?: string
+  answer?: string
 }
 
 export interface ResultItem {
@@ -296,7 +310,8 @@ export interface AdminFeedbackResponse {
 }
 
 export interface LeaderRow {
-  rank: number
+  place: number
+  rank: Rank
   user_id?: number
   username: string
   display_name: string
@@ -309,7 +324,7 @@ export interface LeaderRow {
   streak: number
   is_me: boolean
   challenge_id: number
-  badges: { icon: string; name: string }[]
+  badges: { code: string; name: string; tier: number }[]
 }
 
 export interface LeaderboardResponse {
@@ -373,4 +388,32 @@ export interface DuelsResponse {
   history: Duel[]
   wins: number
   xp: { played: number; win: number; draw: number }
+}
+
+export interface StudentProfileResponse {
+  student: {
+    id: number
+    display_name: string
+    username: string
+    avatar_url: string | null
+    bio: string
+    joined: string
+    is_me: boolean
+    is_staff: boolean
+  }
+  gamification: Gamification
+  stages: { order: number; title: string; passed: boolean; best: number | null }[]
+  duels: {
+    played: number
+    wins: number
+    draws: number
+    losses: number
+    recent: {
+      rival: { display_name: string; username: string; avatar_url: string | null }
+      outcome: 'win' | 'loss' | 'draw'
+      score: string
+      date: string
+    }[]
+  }
+  can_challenge: boolean
 }

@@ -177,6 +177,7 @@ cp ~/python-academy/db.sqlite3 ~/backups/db-$(date +%F).sqlite3
 /admin/student/<id>/       профиль студента
 /support                   поддержка: ошибки, вопросы, идеи
 /leaderboard               рейтинг учеников (значки, кнопка «Вызвать»)
+/students/<id>             публичный профиль: ранг, достижения, этапы, дуэли
 /duels                     дуэли: ваш ход, ожидание, история
 /duels/<id>                игра дуэли и разбор ответов
 /exam                      экзаменационные билеты
@@ -242,6 +243,7 @@ GET  /api/admin/analytics/        аналитика и список студе�
 GET  /api/admin/students/<id>/    профиль студента
 GET  /api/admin/students/export/  CSV
 GET  /api/leaderboard/            рейтинг по XP (?period=week — за 7 дней)
+GET  /api/students/<id>/         публичный профиль ученика
 GET  /api/daily/                 вопрос дня (POST — ответить, один раз в день)
 GET  /api/duels/                 мои дуэли (POST {opponent} — вызвать)
 GET  /api/duels/<id>/            дуэль и разбор после игры

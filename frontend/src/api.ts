@@ -13,6 +13,7 @@ import type {
   DuelsResponse,
   Gamification,
   Question,
+  StudentProfileResponse,
   Lang,
   ProgressResponse,
   StageDetail,
@@ -83,6 +84,7 @@ export const api = {
   },
   leaderboard: (period: 'all' | 'week' = 'all') =>
     request<LeaderboardResponse>(`/api/leaderboard/${period === 'week' ? '?period=week' : ''}`),
+  studentProfile: (id: number) => request<StudentProfileResponse>(`/api/students/${id}/`),
   daily: () => request<DailyResponse>('/api/daily/'),
   answerDaily: (answer: string[]) => post<DailyResponse>('/api/daily/', { answer }),
   duels: () => request<DuelsResponse>('/api/duels/'),

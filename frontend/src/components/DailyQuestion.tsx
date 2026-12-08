@@ -10,6 +10,7 @@ export default function DailyQuestion() {
   const [selected, setSelected] = useState<string[]>([])
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
+  const [expanded, setExpanded] = useState(false)
 
   useEffect(() => {
     api.daily().then(setData).catch(() => setData(null))
@@ -18,6 +19,22 @@ export default function DailyQuestion() {
   if (!data) return null
 
   const { question, answer } = data
+
+  if (answer && !expanded) {
+    // Done for today: a compact "task complete" strip instead of the full card.
+    return (
+      <section className={`panel daily-done${answer.is_correct ? ' solved' : ' missed'}`}>
+        <span className="daily-check">{answer.is_correct ? '✓' : '✕'}</span>
+        <div>
+          <strong>Задание дня выполнено</strong>
+          <small>
+            {answer.is_correct ? 'Ответ верный' : 'Ответ неверный'} · +{answer.xp} XP · новый вопрос завтра
+          </small>
+        </div>
+        <button className="ghost-button small" onClick={() => setExpanded(true)}>Разбор</button>
+      </section>
+    )
+  }
   const multi = question.kind === 'multiple'
   const shown = answer ? answer.selected : selected
 
@@ -33,6 +50,7 @@ export default function DailyQuestion() {
     setError('')
     try {
       setData(await api.answerDaily(selected))
+      setExpanded(true) // show the explanation once right after answering
       await refresh()
     } catch (err) {
       setError((err as Error).message)
@@ -82,6 +100,7 @@ export default function DailyQuestion() {
           <small className="muted">
             Сегодня ответили {data.stats.answers} чел. · правильно {data.stats.correct_percent}%. Новый вопрос — завтра.
           </small>
+          <button className="ghost-button small daily-hide" onClick={() => setExpanded(false)}>Свернуть</button>
         </div>
       ) : user.is_authenticated ? (
         <div className="daily-actions">

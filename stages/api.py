@@ -330,8 +330,11 @@ def stage_detail(request, slug):
             "order": item.order,
             "title": local(item, "title", lang),
             "description": local(item, "description", lang),
-            "hint": local(item, "hint", lang),
-            "answer": local(item, "answer", lang),
+            # Hints and answers are for the teacher only: students solve on their own.
+            **({
+                "hint": local(item, "hint", lang),
+                "answer": local(item, "answer", lang),
+            } if request.user.is_staff else {}),
         }
         for item in stage.assignments.all()
     ]

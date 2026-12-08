@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useApp } from '../App'
 import DailyQuestion from '../components/DailyQuestion'
+import { AchievementEmblem, RankEmblem } from '../components/Emblem'
 import type { StagesResponse } from '../types'
 
 export default function MapPage() {
@@ -85,12 +86,13 @@ export default function MapPage() {
 
       <section className="panel gamification-panel">
         <div className="gamification-level">
-          <span className="level-orb">{gamification.level}</span>
+          <RankEmblem rank={gamification.rank} size={64} />
           <div>
-            <span className="eyebrow">Ваш уровень</span>
-            <h3>{gamification.level_name}</h3>
+            <span className="eyebrow">Ваш ранг</span>
+            <h3>{gamification.rank.title}</h3>
             <p>
-              {gamification.level_xp} / {gamification.xp_to_next} XP до следующего уровня
+              {gamification.level_xp} / {gamification.xp_to_next} XP
+              {gamification.next_rank ? ` до «${gamification.next_rank}»` : ' до следующего ранга'}
             </p>
             <span className="xp-track">
               <i style={{ width: `${gamification.level_progress}%` }} />
@@ -109,16 +111,15 @@ export default function MapPage() {
         </div>
         <div className="badge-list">
           {earnedBadges.map((badge) => (
-            <div key={badge.code} className="badge-item" title={badge.hint}>
-              <span>{badge.icon}</span>
-              <small>{badge.name}</small>
-            </div>
+            <span key={badge.code} title={`${badge.name} · ${badge.tier_name}`}>
+              <AchievementEmblem code={badge.code} tier={badge.tier} size={38} />
+            </span>
           ))}
           {!earnedBadges.length && (
-            <p className="muted">Проходите тесты, чтобы получать первые значки.</p>
+            <p className="muted">Проходите тесты, чтобы открыть первые достижения.</p>
           )}
           <Link to="/progress" className="badge-more">
-            Значки: {earnedBadges.length} из {gamification.badges.length} →
+            Достижения: {earnedBadges.length} из {gamification.badges.length} →
           </Link>
         </div>
       </section>

@@ -21,6 +21,7 @@ urlpatterns = [
     path("progress/", api.progress, name="api_progress"),
     path("exam-tickets/", api.exam_tickets, name="api_exam_tickets"),
     path("leaderboard/", api.leaderboard_view, name="api_leaderboard"),
+    path("students/<int:user_id>/", arena.student_profile, name="api_student_profile"),
     path("daily/", arena.daily, name="api_daily"),
     path("duels/", arena.duels, name="api_duels"),
     path("duels/<int:duel_id>/", arena.duel_detail, name="api_duel_detail"),

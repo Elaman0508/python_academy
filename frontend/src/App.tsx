@@ -6,6 +6,7 @@ import AccountPage from './pages/AccountPage'
 import AdminFeedbackPage from './pages/AdminFeedbackPage'
 import DuelPage from './pages/DuelPage'
 import DuelsPage from './pages/DuelsPage'
+import StudentProfilePage from './pages/StudentProfilePage'
 import ExamTicketsPage from './pages/ExamTicketsPage'
 import LeaderboardPage from './pages/LeaderboardPage'
 import AdminPage from './pages/AdminPage'
@@ -58,6 +59,7 @@ const emptyGamification: Gamification = {
   xp_to_next: 500,
   level_progress: 0,
   streak: 0,
+  rank: { code: 'bronze', name: 'Бронза', division: 'III', title: 'Бронза III' },
   badges: [],
 }
 
@@ -142,6 +144,7 @@ export default function App() {
           <Route path="progress" element={<ProgressPage />} />
           <Route path="support" element={<SupportPage />} />
           <Route path="leaderboard" element={<LeaderboardPage />} />
+          <Route path="students/:id" element={<StudentProfilePage />} />
           <Route path="duels" element={<DuelsPage />} />
           <Route path="duels/:id" element={<DuelPage />} />
           <Route path="exam" element={<ExamTicketsPage />} />

@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { api } from '../api'
 import { useApp } from '../App'
 import Avatar from '../components/Avatar'
@@ -213,6 +213,7 @@ export default function AccountPage() {
           <h1>Мой профиль</h1>
           <p>@{user.username} · так вас видят в рейтинге и у учителя.</p>
         </div>
+        {user.id && <Link to={`/students/${user.id}`} className="ghost-button">Мой публичный профиль →</Link>}
       </section>
       <div className="profile-grid">
         <section className="panel profile-card">

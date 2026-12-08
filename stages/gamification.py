@@ -18,14 +18,30 @@ XP_DUEL_PLAYED = 10
 XP_DUEL_WIN = 50
 XP_DUEL_DRAW = 25
 
-LEVEL_NAMES = [
-    "Новичок",
-    "Ученик",
-    "Практик",
-    "Разработчик",
-    "Инженер",
-    "Ментор",
+# Game-style ranks: every rank has three divisions (III → II → I), one per level.
+RANKS = [
+    ("bronze", "Бронза"),
+    ("silver", "Серебро"),
+    ("gold", "Золото"),
+    ("platinum", "Платина"),
+    ("diamond", "Алмаз"),
+    ("master", "Мастер"),
+    ("grandmaster", "Грандмастер"),
 ]
+DIVISIONS = ["III", "II", "I"]
+
+
+def rank_for(level):
+    index = (level - 1) // len(DIVISIONS)
+    if index >= len(RANKS) - 1:
+        code, name = RANKS[-1]
+        return {"code": code, "name": name, "division": "", "title": name}
+    code, name = RANKS[index]
+    division = DIVISIONS[(level - 1) % len(DIVISIONS)]
+    return {"code": code, "name": name, "division": division, "title": f"{name} {division}"}
+
+
+LEVEL_NAMES = [rank_for(1)["title"]]
 
 
 def value(item, key):
@@ -69,7 +85,18 @@ def total_xp(results):
 
 
 def level_name(level):
-    return LEVEL_NAMES[min(level - 1, len(LEVEL_NAMES) - 1)]
+    return rank_for(level)["title"]
+
+
+def best_streak(items):
+    dates = sorted({timezone.localdate(value(item, "created_at")) for item in items})
+    best = run = 0
+    previous = None
+    for day in dates:
+        run = run + 1 if previous and day - previous == timedelta(days=1) else 1
+        best = max(best, run)
+        previous = day
+    return best
 
 
 RESULT_FIELDS = ("score", "correct", "passed", "stage_id", "created_at", "duration_seconds")
@@ -106,69 +133,64 @@ def collect_activity(user_ids):
     return events, stats
 
 
-BADGES = [
-    ("first_test", "🚀", "Первый тест", "Пройдите первый тест"),
-    ("stage_passed", "✅", "Этап сдан", "Сдайте любой этап"),
-    ("perfect", "💯", "Отличник", "Наберите 100% в тесте этапа"),
-    ("first_try", "🎯", "С первой попытки", "Сдайте этап с первой попытки"),
-    ("speed", "⚡", "Молния", "Сдайте этап быстрее чем за 5 минут"),
-    ("early_bird", "🐦", "Ранняя пташка", "Пройдите тест до 8 утра"),
-    ("night_owl", "🦉", "Ночная сова", "Пройдите тест после 22:00"),
-    ("streak3", "🔥", "Серия 3 дня", "Занимайтесь 3 дня подряд"),
-    ("streak7", "🏆", "Неделя подряд", "Занимайтесь 7 дней подряд"),
-    ("daily5", "❓", "Знаток дня", "5 правильных ответов на вопрос дня"),
-    ("duelist", "⚔️", "Дуэлянт", "Проведите первую дуэль"),
-    ("duel_champion", "👑", "Чемпион дуэлей", "Победите в 5 дуэлях"),
-    ("half", "🧭", "Полпути", "Сдайте 7 этапов"),
-    ("finisher", "🎓", "Финишёр", "Сдайте все 13 этапов"),
+TIER_NAMES = ["", "Бронза", "Серебро", "Золото"]
+
+# Achievement tracks: each has three tiers (bronze, silver, gold) with goals.
+ACHIEVEMENTS = [
+    ("stages", "Покоритель", "Сдано этапов", (1, 7, 13)),
+    ("perfect", "Снайпер", "Этапов сдано на 100%", (1, 5, 13)),
+    ("first_try", "Хладнокровие", "Этапов сдано с первой попытки", (1, 5, 10)),
+    ("speed", "Скорость", "Этапов сдано быстрее 5 минут", (1, 5, 10)),
+    ("streak", "Дисциплина", "Лучшая серия, дней подряд", (3, 7, 30)),
+    ("daily", "Эрудит", "Верных ответов на вопрос дня", (5, 20, 50)),
+    ("duels", "Дуэлянт", "Сыграно дуэлей", (1, 10, 30)),
+    ("wins", "Гладиатор", "Побед в дуэлях", (1, 5, 20)),
+    ("grind", "Упорство", "Попыток тестов", (10, 50, 150)),
 ]
 
 
-def earned_badge_codes(results, streak, passed_count, stats):
-    earned = set()
-    if results:
-        earned.add("first_test")
-    if any(value(item, "passed") for item in results):
-        earned.add("stage_passed")
-    if any(value(item, "score") == 100 for item in results):
-        earned.add("perfect")
+def achievement_counts(results, activity, passed_count, stats):
+    ordered = sorted(results, key=lambda row: value(row, "created_at"))
     first_attempt = {}
-    for item in sorted(results, key=lambda row: value(row, "created_at")):
+    for item in ordered:
         first_attempt.setdefault(value(item, "stage_id"), item)
-    if any(value(item, "passed") for item in first_attempt.values()):
-        earned.add("first_try")
-    for item in results:
-        seconds = value(item, "duration_seconds")
-        if value(item, "passed") and seconds is not None and seconds < 300:
-            earned.add("speed")
-        hour = timezone.localtime(value(item, "created_at")).hour
-        if 5 <= hour < 8:
-            earned.add("early_bird")
-        if hour >= 22 or hour < 5:
-            earned.add("night_owl")
-    if streak >= 3:
-        earned.add("streak3")
-    if streak >= 7:
-        earned.add("streak7")
-    if stats.get("daily_correct", 0) >= 5:
-        earned.add("daily5")
-    if stats.get("duels", 0) >= 1:
-        earned.add("duelist")
-    if stats.get("duel_wins", 0) >= 5:
-        earned.add("duel_champion")
-    if passed_count >= 7:
-        earned.add("half")
-    if passed_count >= 13:
-        earned.add("finisher")
-    return earned
+    return {
+        "stages": passed_count,
+        "perfect": len({value(r, "stage_id") for r in results if value(r, "score") == 100}),
+        "first_try": sum(1 for item in first_attempt.values() if value(item, "passed")),
+        "speed": len({
+            value(r, "stage_id") for r in results
+            if value(r, "passed") and value(r, "duration_seconds") is not None
+            and value(r, "duration_seconds") < 300
+        }),
+        "streak": best_streak(activity),
+        "daily": stats.get("daily_correct", 0),
+        "duels": stats.get("duels", 0),
+        "wins": stats.get("duel_wins", 0),
+        "grind": len(results),
+    }
 
 
-def calculate_badges(results, streak, passed_count, stats=None):
-    earned = earned_badge_codes(results, streak, passed_count, stats or {})
-    return [
-        {"code": code, "icon": icon, "name": name, "hint": hint, "earned": code in earned}
-        for code, icon, name, hint in BADGES
-    ]
+def calculate_badges(results, streak, passed_count, stats=None, activity=None):
+    counts = achievement_counts(results, activity if activity is not None else results, passed_count, stats or {})
+    badges = []
+    for code, name, hint, goals in ACHIEVEMENTS:
+        count = counts[code]
+        tier = sum(1 for goal in goals if count >= goal)
+        goal = goals[min(tier, len(goals) - 1)]
+        badges.append({
+            "code": code,
+            "name": name,
+            "hint": hint,
+            "tier": tier,
+            "tier_name": TIER_NAMES[tier],
+            "value": count,
+            "goal": goal,
+            "goals": list(goals),
+            "earned": tier > 0,
+            "maxed": tier == len(goals),
+        })
+    return badges
 
 
 def leaderboard(period="all", limit=50, current_user=None):
@@ -209,7 +231,10 @@ def leaderboard(period="all", limit=50, current_user=None):
         level = all_xp // XP_PER_LEVEL + 1
         streak = calculate_streak(results + bonus)
         passed = passed_counts.get(user_id, 0)
-        badges = [b for b in calculate_badges(results, streak, passed, stats[user_id]) if b["earned"]]
+        badges = [
+            b for b in calculate_badges(results, streak, passed, stats[user_id], results + bonus)
+            if b["earned"]
+        ]
         avatar_key = user.profile.avatar_key if hasattr(user, "profile") else ""
         board.append({
             "user_id": user_id,
@@ -221,13 +246,14 @@ def leaderboard(period="all", limit=50, current_user=None):
             "total_xp": all_xp,
             "level": level,
             "level_name": level_name(level),
+            "rank": rank_for(level),
             "passed": passed,
             "streak": streak,
-            "badges": [{"icon": b["icon"], "name": b["name"]} for b in badges],
+            "badges": [{"code": b["code"], "name": b["name"], "tier": b["tier"]} for b in badges],
         })
     board.sort(key=lambda row: (-row["xp"], -row["passed"], row["username"]))
     for index, row in enumerate(board, start=1):
-        row["rank"] = index
+        row["place"] = index
     me = None
     if current_user is not None and current_user.is_authenticated:
         me = next((row for row in board if row["user_id"] == current_user.pk), None)
@@ -243,6 +269,7 @@ def summarize_user(user, passed_count=None):
         "xp_to_next": XP_PER_LEVEL,
         "level_progress": 0,
         "streak": 0,
+        "rank": rank_for(1),
         "badges": calculate_badges([], 0, 0),
     }
     if not user or not user.is_authenticated:
@@ -266,5 +293,7 @@ def summarize_user(user, passed_count=None):
         "xp_to_next": XP_PER_LEVEL,
         "level_progress": round(level_xp / XP_PER_LEVEL * 100),
         "streak": streak,
-        "badges": calculate_badges(results, streak, passed_count, stats[user.pk]),
+        "rank": rank_for(level),
+        "next_rank": rank_for(level + 1)["title"],
+        "badges": calculate_badges(results, streak, passed_count, stats[user.pk], results + bonus),
     }

@@ -82,7 +82,7 @@ export default function ResultPage() {
             <span className="xp-badge">Время: {result.result.duration || '—'}</span>
             <span className="xp-badge">+{result.earned_xp} XP</span>
             <span className="level-badge">
-              Ур. {result.gamification.level} · {result.gamification.level_name}
+              Ранг: {result.gamification.rank.title}
             </span>
             <span className="xp-badge">{result.gamification.xp} XP всего</span>
           </div>

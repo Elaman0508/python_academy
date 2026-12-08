@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useApp } from '../App'
 import Avatar from '../components/Avatar'
+import { RankEmblem } from '../components/Emblem'
 
 const crumbs: [string, string][] = [
   ['/admin/feedback', 'Обращения'],
@@ -10,6 +11,7 @@ const crumbs: [string, string][] = [
   ['/support', 'Поддержка'],
   ['/leaderboard', 'Рейтинг'],
   ['/duels', 'Дуэли'],
+  ['/students', 'Профиль ученика'],
   ['/exam', 'Экзамен'],
   ['/account', 'Профиль'],
   ['/login', 'Вход'],
@@ -157,8 +159,9 @@ export default function Layout() {
             </span>
           </div>
           <div className="topbar-badges">
-            <span className="level-badge">
-              Ур. {gamification.level} · {gamification.level_name}
+            <span className="level-badge rank-badge">
+              <RankEmblem rank={gamification.rank} size={20} />
+              {gamification.rank.title}
             </span>
             <span className="xp-badge">{gamification.xp} XP</span>
             {gamification.streak > 0 && (

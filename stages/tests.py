@@ -141,7 +141,12 @@ class StageSiteTests(TestCase):
         gamification = data["gamification"]
         self.assertEqual(gamification["xp"], 490)
         self.assertEqual(gamification["streak"], 1)
-        self.assertTrue(any(badge["name"] == "Первый тест" and badge["earned"] for badge in gamification["badges"]))
+        badges = {badge["code"]: badge for badge in gamification["badges"]}
+        self.assertEqual(badges["stages"]["tier"], 1)
+        self.assertEqual(badges["stages"]["tier_name"], "Бронза")
+        self.assertEqual(badges["first_try"]["value"], 1)
+        self.assertEqual(badges["grind"]["tier"], 0)
+        self.assertEqual(gamification["rank"]["title"], "Бронза III")
 
     def test_practice_retry_does_not_change_progress_or_xp(self):
         user = get_user_model().objects.create_user(username="trainer", password="strong-pass-123")
@@ -365,7 +370,7 @@ class StageSiteTests(TestCase):
         names = [row["username"] for row in data["rows"]]
         self.assertNotIn("boss", names)
         self.assertEqual(names, ["bob", "ann"])
-        self.assertEqual([row["rank"] for row in data["rows"]], [1, 2])
+        self.assertEqual([row["place"] for row in data["rows"]], [1, 2])
         self.assertTrue(data["me"]["is_me"])
         self.assertNotIn("user_id", data["rows"][0])
 
@@ -615,5 +620,44 @@ class ArenaTests(TestCase):
     def test_badges_list_shows_locked_and_earned(self):
         self.client.force_login(self.alice)
         badges = self.client.get(reverse("api_bootstrap")).json()["gamification"]["badges"]
-        self.assertGreaterEqual(len(badges), 14)
+        self.assertEqual(len(badges), 9)
         self.assertFalse(any(badge["earned"] for badge in badges))
+
+
+class ProfileAndRankTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_stages", "--reset", verbosity=0)
+
+    def test_rank_titles(self):
+        from .gamification import rank_for
+
+        self.assertEqual(rank_for(1)["title"], "Бронза III")
+        self.assertEqual(rank_for(3)["title"], "Бронза I")
+        self.assertEqual(rank_for(4)["title"], "Серебро III")
+        self.assertEqual(rank_for(18)["title"], "Мастер I")
+        self.assertEqual(rank_for(40)["title"], "Грандмастер")
+
+    def test_public_profile_hides_email_domain(self):
+        student = get_user_model().objects.create_user(
+            username="kid@gmail.com", password="strong-pass-123", first_name="Айбек"
+        )
+        data = self.client.get(reverse("api_student_profile", args=[student.pk])).json()
+        self.assertEqual(data["student"]["username"], "kid")
+        self.assertEqual(data["student"]["display_name"], "Айбек")
+        self.assertEqual(len(data["stages"]), 13)
+        self.assertEqual(data["duels"]["played"], 0)
+        self.assertNotIn("email", data["student"])
+        self.assertFalse(data["can_challenge"])
+
+    def test_assignment_answers_are_for_staff_only(self):
+        stage = Stage.objects.get(order=1)
+        if not stage.assignments.exists():
+            StageAssignment.objects.create(stage=stage, title_ru="Задача", hint_ru="h", answer_ru="a")
+        student = self.client.get(reverse("api_stage_detail", args=[stage.slug])).json()
+        self.assertNotIn("answer", student["assignments"][0])
+        self.assertNotIn("hint", student["assignments"][0])
+        teacher = get_user_model().objects.create_user(username="t", password="strong-pass-123", is_staff=True)
+        self.client.force_login(teacher)
+        staff = self.client.get(reverse("api_stage_detail", args=[stage.slug])).json()
+        self.assertIn("answer", staff["assignments"][0])

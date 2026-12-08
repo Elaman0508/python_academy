@@ -3,13 +3,13 @@ import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useApp } from '../App'
 import Avatar from '../components/Avatar'
+import { AchievementEmblem, RankEmblem } from '../components/Emblem'
 import type { LeaderboardResponse, LeaderRow } from '../types'
 
 const medals = ['🥇', '🥈', '🥉']
 
-function Row({ row, staff, onChallenge }: {
+function Row({ row, onChallenge }: {
   row: LeaderRow
-  staff: boolean
   onChallenge: ((row: LeaderRow) => void) | null
 }) {
   const name = (
@@ -20,22 +20,29 @@ function Row({ row, staff, onChallenge }: {
   )
   return (
     <tr className={row.is_me ? 'is-me' : ''}>
-      <td className="rank-cell">{medals[row.rank - 1] ?? row.rank}</td>
+      <td className="rank-cell">{medals[row.place - 1] ?? row.place}</td>
       <td>
         <div className="student-cell">
           <Avatar name={row.display_name} url={row.avatar_url} size="small" />
-          {staff && row.user_id ? <Link to={`/admin/student/${row.user_id}`}>{name}</Link> : name}
+          <Link to={`/students/${row.challenge_id}`}>{name}</Link>
           {row.is_me && <span className="me-tag">это вы</span>}
         </div>
         {row.badges.length > 0 && (
           <div className="row-badges" title={row.badges.map((badge) => badge.name).join(', ')}>
-            {row.badges.slice(-6).map((badge) => <span key={badge.name}>{badge.icon}</span>)}
+            {[...row.badges].sort((a, b) => b.tier - a.tier).slice(0, 6).map((badge) => (
+              <AchievementEmblem key={badge.code} code={badge.code} tier={badge.tier} size={22} />
+            ))}
             {row.badges.length > 6 && <small>+{row.badges.length - 6}</small>}
           </div>
         )}
       </td>
       <td><strong>{row.xp}</strong> XP</td>
-      <td>Ур. {row.level} · {row.level_name}</td>
+      <td>
+        <span className="rank-cell-inner">
+          <RankEmblem rank={row.rank} size={26} />
+          {row.rank.title}
+        </span>
+      </td>
       <td>{row.passed}/13</td>
       <td>{row.streak > 0 ? `🔥 ${row.streak}` : '—'}</td>
       {onChallenge && (
@@ -109,18 +116,18 @@ export default function LeaderboardPage() {
                   <th>#</th>
                   <th>Ученик</th>
                   <th>{period === 'week' ? 'XP за неделю' : 'XP'}</th>
-                  <th>Уровень</th>
+                  <th>Ранг</th>
                   <th>Этапов</th>
                   <th>Серия</th>
                   {challenge && <th>Дуэль</th>}
                 </tr>
               </thead>
               <tbody>
-                {data.rows.map((row) => <Row key={row.rank} row={row} staff={user.is_staff} onChallenge={challenge} />)}
+                {data.rows.map((row) => <Row key={row.place} row={row} onChallenge={challenge} />)}
                 {meOutside && data.me && (
                   <>
                     <tr className="gap-row"><td colSpan={challenge ? 7 : 6}>…</td></tr>
-                    <Row row={data.me} staff={user.is_staff} onChallenge={challenge} />
+                    <Row row={data.me} onChallenge={challenge} />
                   </>
                 )}
               </tbody>

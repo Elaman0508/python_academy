@@ -369,3 +369,69 @@ def duel_decline(request, duel_id):
     duel.save(update_fields=["status", "finished_at"])
     lang = get_stage_lang(request)
     return JsonResponse({"duel": duel_payload(duel, request.user, lang)})
+
+
+# ------------------------------------------------------------- public profile
+
+
+@require_http_methods(["GET"])
+def student_profile(request, user_id):
+    user = get_object_or_404(
+        get_user_model().objects.select_related("profile"), pk=user_id, is_active=True
+    )
+    lang = get_stage_lang(request)
+    record = StudentProgress.objects.filter(user=user).values("passed", "best").first() or {}
+    passed = set(record.get("passed") or [])
+    best = record.get("best") or {}
+    stages = [
+        {
+            "order": stage.order,
+            "title": local(stage, "title", lang),
+            "passed": stage.order in passed,
+            "best": best.get(str(stage.order)),
+        }
+        for stage in Stage.objects.filter(is_active=True).order_by("order")
+    ]
+    finished = list(
+        Duel.objects.filter(status="finished")
+        .filter(Q(challenger=user) | Q(opponent=user))
+        .select_related("challenger__profile", "opponent__profile")
+        .order_by("-finished_at")
+    )
+    wins = sum(1 for duel in finished if duel.winner_id == user.pk)
+    draws = sum(1 for duel in finished if duel.winner_id is None)
+    recent = []
+    for duel in finished[:5]:
+        rival = duel.opponent if duel.challenger_id == user.pk else duel.challenger
+        mine = duel.challenger_correct if duel.challenger_id == user.pk else duel.opponent_correct
+        theirs = duel.opponent_correct if duel.challenger_id == user.pk else duel.challenger_correct
+        recent.append({
+            "rival": public_person(rival, request.user),
+            "outcome": "draw" if duel.winner_id is None else "win" if duel.winner_id == user.pk else "loss",
+            "score": f"{mine}:{theirs}",
+            "date": duel.finished_at.isoformat(),
+        })
+    try:
+        bio = user.profile.bio
+    except Exception:  # no profile row yet
+        bio = ""
+    return JsonResponse({
+        "student": {
+            "id": user.pk,
+            **public_person(user, request.user),
+            "bio": bio,
+            "joined": user.date_joined.isoformat(),
+            "is_me": request.user.is_authenticated and request.user.pk == user.pk,
+            "is_staff": user.is_staff,
+        },
+        "gamification": summarize_user(user, len(passed)),
+        "stages": stages,
+        "duels": {
+            "played": len(finished),
+            "wins": wins,
+            "draws": draws,
+            "losses": len(finished) - wins - draws,
+            "recent": recent,
+        },
+        "can_challenge": request.user.is_authenticated and request.user.pk != user.pk,
+    })
