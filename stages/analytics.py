@@ -7,7 +7,7 @@ from django.db.models import Q
 from django.http import HttpResponse
 from django.utils import timezone
 
-from .models import Profile, Stage, StageResult, StudentProgress
+from .models import Profile, Stage, StageQuestion, StageResult, StudentProgress
 
 
 def avatar_url_for(user):
@@ -177,8 +177,14 @@ def analytics(stages, results, all_rows, now):
             })
             stat["attempts"] += 1
             stat["correct"] += int(bool(row.get("is_correct")))
+    # Questions removed from the bank stay in old answers; hide them here.
+    active_ids = set(
+        StageQuestion.objects.filter(pk__in=question_stats, is_active=True).values_list("pk", flat=True)
+    )
     hard_questions = []
     for stat in question_stats.values():
+        if stat["question_id"] not in active_ids:
+            continue
         stat["correct_rate"] = round(stat["correct"] / stat["attempts"] * 100)
         hard_questions.append(stat)
     hard_questions.sort(key=lambda row: (row["correct_rate"], -row["attempts"]))

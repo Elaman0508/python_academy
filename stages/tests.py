@@ -19,8 +19,8 @@ class StageSiteTests(TestCase):
 
     def test_stages_are_seeded(self):
         self.assertEqual(Stage.objects.filter(is_active=True).count(), 13)
-        self.assertEqual(StageQuestion.objects.filter(stage__order=1).count(), 100)
-        self.assertEqual(StageQuestion.objects.filter(stage__order=2).count(), 100)
+        self.assertEqual(StageQuestion.objects.filter(stage__order=1).count(), 86)
+        self.assertEqual(StageQuestion.objects.filter(stage__order=2).count(), 79)
         self.assertEqual(StageAssignment.objects.filter(stage__order=1).count(), 5)
         self.assertEqual(StageAssignment.objects.filter(stage__order=2).count(), 5)
 
@@ -38,7 +38,7 @@ class StageSiteTests(TestCase):
         self.assertEqual(len(data["stages"]), 13)
         self.assertEqual(data["stages"][0]["status"], "available")
         self.assertEqual(data["progress"]["total"], 13)
-        self.assertEqual(data["progress"]["bank_total"], 200)
+        self.assertEqual(data["progress"]["bank_total"], 165)
 
     def test_second_stage_is_locked_until_first_is_passed(self):
         second = Stage.objects.get(order=2)
@@ -440,11 +440,12 @@ class StageSiteTests(TestCase):
             username="report-staff", password="strong-pass-123", is_staff=True
         )
         StudentProgress.objects.create(user=pupil, passed=[1, 2], best={"1": 100, "2": 85})
+        hard_id = StageQuestion.objects.filter(stage__order=1, is_active=True).first().pk
         StageResult.objects.create(
             user=pupil, stage=Stage.objects.get(order=1),
             score=100, correct=20, total=20, passed=True, duration_seconds=300,
             details=[{
-                "question_id": 777,
+                "question_id": hard_id,
                 "kind": "single",
                 "text_ru": "Сложный вопрос",
                 "text_ky": "",
@@ -467,7 +468,7 @@ class StageSiteTests(TestCase):
         self.assertIn("activity", data)
         self.assertIn("scores", data)
         self.assertIn("stages", data)
-        self.assertEqual(data["hard_questions"][0]["question_id"], 777)
+        self.assertEqual(data["hard_questions"][0]["question_id"], hard_id)
         self.assertEqual(data["hard_questions"][0]["correct_rate"], 0)
         self.assertEqual(data["weak_topics"][0]["topic"], "Тестовая тема")
         self.assertEqual(data["kpis"]["average_duration"], 300)
@@ -661,3 +662,37 @@ class ProfileAndRankTests(TestCase):
         self.client.force_login(teacher)
         staff = self.client.get(reverse("api_stage_detail", args=[stage.slug])).json()
         self.assertIn("answer", staff["assignments"][0])
+
+
+class QuestionBankTests(TestCase):
+    """The bank must stay simple: one answer per question and no duplicates."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_stages", "--reset", verbosity=0)
+
+    def test_bank_files_have_no_multiple_choice_or_duplicates(self):
+        from .management.commands.import_stage_questions import load_bank, parse_item, question_key
+
+        seen = {}
+        for stage in Stage.objects.order_by("order"):
+            items = load_bank(stage)
+            self.assertGreaterEqual(len(items), stage.questions_per_attempt * 3, stage.order)
+            for index, item in enumerate(items, 1):
+                question = parse_item(stage, item, index)
+                self.assertNotEqual(question.kind, "multiple", f"этап {stage.order}, вопрос {index}")
+                key = question_key(question.text_ru, question.code)
+                self.assertNotIn(key, seen, f"этап {stage.order}, вопрос {index} повторяет {seen.get(key)}")
+                seen[key] = (stage.order, index)
+
+    def test_sync_disables_removed_questions_without_deleting(self):
+        call_command("import_stage_questions", "--stage", "3", "--reset", verbosity=0)
+        stage = Stage.objects.get(order=3)
+        extra = StageQuestion.objects.filter(stage=stage).first()
+        extra.pk = None
+        extra.text_ru = "Старый вопрос, которого больше нет в файле"
+        extra.save()
+        call_command("sync_question_bank", "--stage", "3", stdout=open("/dev/null", "w"))
+        extra.refresh_from_db()
+        self.assertFalse(extra.is_active)
+        self.assertEqual(StageQuestion.objects.filter(stage=stage, is_active=True).count(), 75)

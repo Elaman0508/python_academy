@@ -59,6 +59,16 @@ Vercel запускает Django как serverless-функцию с файло�
 
    Затем уберите `DATABASE_URL` из `.env`, если локально нужен SQLite.
 
+   После правки файлов `stages/questions/stage_XX.json` на уже работающем сайте
+   используйте не `--reset`, а синхронизацию: убранные вопросы выключаются,
+   а не удаляются, поэтому история ответов и XP учеников сохраняются.
+
+   ```bash
+   (set -a; source .env; set +a; export DATABASE_URL="$DATABASE_URL_UNPOOLED"
+    python manage.py sync_question_bank --dry-run   # посмотреть изменения
+    python manage.py sync_question_bank)
+   ```
+
 3. **Vercel** (https://vercel.com): Add New → Project → импортируйте
    репозиторий. В Environment Variables задайте:
 
