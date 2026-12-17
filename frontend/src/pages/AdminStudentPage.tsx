@@ -5,6 +5,7 @@ import { api } from '../api'
 import Avatar from '../components/Avatar'
 import WeakTopicsPanel from '../components/WeakTopicsPanel'
 import type { AdminStudentResponse } from '../types'
+import { dateLocale, t } from '../i18n'
 
 export default function AdminStudentPage() {
   const { id = '' } = useParams()
@@ -25,7 +26,7 @@ export default function AdminStudentPage() {
   const { student, stages, results, weak_topics } = data
 
   const resetPassword = async () => {
-    if (!window.confirm(`Сбросить пароль ученику @${student.username}? Старый пароль перестанет работать.`)) return
+    if (!window.confirm(t(`Сбросить пароль ученику @${student.username}? Старый пароль перестанет работать.`))) return
     setResetError('')
     setCopied(false)
     try {
@@ -157,7 +158,7 @@ export default function AdminStudentPage() {
                     </td>
                     <td><span className={`score-badge ${item.passed ? 'ok' : 'bad'}`}>{item.score}%</span></td>
                     <td>{item.duration || '—'}</td>
-                    <td className="muted">{new Date(item.created_at).toLocaleDateString('ru-RU')}</td>
+                    <td className="muted">{new Date(item.created_at).toLocaleDateString(dateLocale())}</td>
                   </tr>
                 ))}
                 {!results.length && (

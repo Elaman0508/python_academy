@@ -6,6 +6,7 @@ import AchievementGrid from '../components/AchievementGrid'
 import Avatar from '../components/Avatar'
 import { RankEmblem } from '../components/Emblem'
 import type { StudentProfileResponse } from '../types'
+import { dateLocale, t } from '../i18n'
 
 const outcomeLabel = { win: 'Победа', loss: 'Поражение', draw: 'Ничья' }
 
@@ -29,7 +30,7 @@ export default function StudentProfilePage() {
   const earned = gamification.badges.filter((badge) => badge.earned).length
 
   const challenge = async () => {
-    if (!window.confirm(`Вызвать ${student.display_name} на дуэль?`)) return
+    if (!window.confirm(t(`Вызвать ${student.display_name} на дуэль?`))) return
     try {
       const { duel } = await api.createDuel(student.id)
       navigate(`/duels/${duel.id}`)
@@ -48,7 +49,7 @@ export default function StudentProfilePage() {
           <span className="eyebrow">{student.is_me ? 'Ваш публичный профиль' : 'Профиль ученика'}</span>
           <h1>{student.display_name}</h1>
           <p className="muted">
-            @{student.username} · на сайте с {new Date(student.joined).toLocaleDateString('ru-RU')}
+            @{student.username} · на сайте с {new Date(student.joined).toLocaleDateString(dateLocale())}
           </p>
           {student.bio && <p className="profile-bio">{student.bio}</p>}
           <div className="hero-actions">
@@ -103,7 +104,7 @@ export default function StudentProfilePage() {
                   <Avatar name={duel.rival.display_name} url={duel.rival.avatar_url} size="small" />
                   <div className="duel-who">
                     <strong>против {duel.rival.display_name}</strong>
-                    <small>{new Date(duel.date).toLocaleDateString('ru-RU')}</small>
+                    <small>{new Date(duel.date).toLocaleDateString(dateLocale())}</small>
                   </div>
                   <div className="duel-score">
                     <strong>{duel.score}</strong>

@@ -4,6 +4,7 @@ import { api } from '../api'
 import { useApp } from '../App'
 import Avatar from '../components/Avatar'
 import type { Duel, DuelsResponse } from '../types'
+import { t } from '../i18n'
 
 const outcomeLabel = { win: 'Победа', loss: 'Поражение', draw: 'Ничья' }
 
@@ -78,7 +79,7 @@ export default function DuelsPage() {
   if (!data) return <div className="skeleton-page" />
 
   const decline = async (duel: Duel) => {
-    if (!window.confirm(`Отклонить дуэль с ${duel.rival.display_name}?`)) return
+    if (!window.confirm(t(`Отклонить дуэль с ${duel.rival.display_name}?`))) return
     try {
       await api.declineDuel(duel.id)
       await Promise.all([load(), refresh()])

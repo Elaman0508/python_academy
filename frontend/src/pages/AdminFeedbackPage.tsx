@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useApp } from '../App'
 import type { AdminFeedbackResponse, FeedbackItem } from '../types'
+import { dateLocale } from '../i18n'
 
 const formatDate = (value: string) =>
-  new Date(value).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  new Date(value).toLocaleString(dateLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 function FeedbackRow({ item, onSaved }: { item: FeedbackItem; onSaved: () => void }) {
   const [reply, setReply] = useState(item.reply)

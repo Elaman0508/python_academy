@@ -4,6 +4,7 @@ import { api } from '../api'
 import { useApp } from '../App'
 import Avatar from '../components/Avatar'
 import type { Duel, Question } from '../types'
+import { t } from '../i18n'
 
 const optionText = (item: Question, keys: string[] | undefined) =>
   item.options
@@ -180,7 +181,7 @@ export default function DuelPage() {
   }
 
   const submit = async () => {
-    if (answered < questions.length && !window.confirm('Есть вопросы без ответа. Всё равно завершить?')) return
+    if (answered < questions.length && !window.confirm(t('Есть вопросы без ответа. Всё равно завершить?'))) return
     setBusy(true)
     try {
       const data = await api.submitDuel(duel.id, answers)

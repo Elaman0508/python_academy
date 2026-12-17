@@ -6,6 +6,10 @@ import AccountPage from './pages/AccountPage'
 import AdminFeedbackPage from './pages/AdminFeedbackPage'
 import DuelPage from './pages/DuelPage'
 import DuelsPage from './pages/DuelsPage'
+import AdminPracticePage from './pages/AdminPracticePage'
+import CertificatePage from './pages/CertificatePage'
+import PracticePage from './pages/PracticePage'
+import PracticeTaskPage from './pages/PracticeTaskPage'
 import StudentProfilePage from './pages/StudentProfilePage'
 import ExamTicketsPage from './pages/ExamTicketsPage'
 import LeaderboardPage from './pages/LeaderboardPage'
@@ -21,6 +25,7 @@ import RegisterPage from './pages/RegisterPage'
 import SupportPage from './pages/SupportPage'
 import ResultPage from './pages/ResultPage'
 import TestPage from './pages/TestPage'
+import { setInterfaceLang } from './i18n'
 
 interface AppContextValue {
   user: User
@@ -28,6 +33,7 @@ interface AppContextValue {
   lang: Lang
   feedbackNew: number
   duelsMyTurn: number
+  practiceCounts: { pending: number; returned: number }
   loading: boolean
   refresh: () => Promise<void>
   login: (username: string, password: string) => Promise<User>
@@ -108,12 +114,18 @@ export default function App() {
     setBoot((current) => (current ? { ...current, lang: result.lang } : current))
   }, [])
 
+  const currentLang = boot?.lang ?? 'ru'
+  useEffect(() => {
+    setInterfaceLang(currentLang)
+  }, [currentLang])
+
   const value = useMemo<AppContextValue>(() => ({
     user: boot?.user ?? emptyUser,
     gamification: boot?.gamification ?? emptyGamification,
     lang: boot?.lang ?? 'ru',
     feedbackNew: boot?.feedback_new ?? 0,
     duelsMyTurn: boot?.duels_my_turn ?? 0,
+    practiceCounts: boot?.practice ?? { pending: 0, returned: 0 },
     loading,
     refresh,
     login,
@@ -145,6 +157,13 @@ export default function App() {
           <Route path="support" element={<SupportPage />} />
           <Route path="leaderboard" element={<LeaderboardPage />} />
           <Route path="students/:id" element={<StudentProfilePage />} />
+          <Route path="practice" element={<PracticePage />} />
+          <Route path="practice/:id" element={<PracticeTaskPage />} />
+          <Route path="certificate" element={<CertificatePage />} />
+          <Route
+            path="admin/practice"
+            element={value.user.is_staff ? <AdminPracticePage /> : <Navigate to="/login" replace />}
+          />
           <Route path="duels" element={<DuelsPage />} />
           <Route path="duels/:id" element={<DuelPage />} />
           <Route path="exam" element={<ExamTicketsPage />} />

@@ -70,7 +70,7 @@ export default function ResultPage() {
           <span className="eyebrow">Результат теста</span>
           <h1>{passed ? 'Отличная работа!' : 'Почти получилось'}</h1>
           <p>
-            Правильных ответов: <strong>{correct} из {total}</strong>.
+            Правильных ответов: <strong>{`${correct} из ${total}`}</strong>.
             {result.result.is_practice
               ? ' Это тренировка: результат не влияет на прогресс и XP.'
               : passed

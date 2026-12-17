@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .gamification import XP_DAILY_CORRECT, XP_DUEL_PLAYED, XP_DUEL_WIN
-from .models import DailyQuestion, Duel, Feedback, Stage, StageAssignment, StageQuestion, StageResult, StudentProgress
+from .models import Announcement, DailyQuestion, PracticeSubmission, Duel, Feedback, Stage, StageAssignment, StageQuestion, StageResult, StudentProgress
 from .utils import SESSION_ATTEMPT_KEY, SESSION_PROGRESS_KEY, sanitize_progress
 
 
@@ -21,8 +21,8 @@ class StageSiteTests(TestCase):
         self.assertEqual(Stage.objects.filter(is_active=True).count(), 13)
         self.assertEqual(StageQuestion.objects.filter(stage__order=1).count(), 86)
         self.assertEqual(StageQuestion.objects.filter(stage__order=2).count(), 79)
-        self.assertEqual(StageAssignment.objects.filter(stage__order=1).count(), 5)
-        self.assertEqual(StageAssignment.objects.filter(stage__order=2).count(), 5)
+        self.assertEqual(StageAssignment.objects.filter(stage__order=1).count(), 7)
+        self.assertEqual(StageAssignment.objects.filter(stage__order=2).count(), 7)
 
     def test_spa_shell_is_served_without_django_templates(self):
         response = self.client.get("/")
@@ -621,7 +621,7 @@ class ArenaTests(TestCase):
     def test_badges_list_shows_locked_and_earned(self):
         self.client.force_login(self.alice)
         badges = self.client.get(reverse("api_bootstrap")).json()["gamification"]["badges"]
-        self.assertEqual(len(badges), 9)
+        self.assertEqual(len(badges), 10)
         self.assertFalse(any(badge["earned"] for badge in badges))
 
 
@@ -696,3 +696,77 @@ class QuestionBankTests(TestCase):
         extra.refresh_from_db()
         self.assertFalse(extra.is_active)
         self.assertEqual(StageQuestion.objects.filter(stage=stage, is_active=True).count(), 75)
+
+
+class ClassroomTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_stages", "--reset", verbosity=0)
+
+    def setUp(self):
+        users = get_user_model().objects
+        self.pupil = users.create_user(username="pupil", password="strong-pass-123", first_name="Аза")
+        self.teacher = users.create_user(username="teacher", password="strong-pass-123", is_staff=True)
+        self.task = StageAssignment.objects.filter(stage__order=1).order_by("order").first()
+        self.locked = StageAssignment.objects.filter(stage__order=5).first()
+
+    def post(self, name, args=None, body=None):
+        return self.client.post(
+            reverse(name, args=args or []), data=json.dumps(body or {}), content_type="application/json"
+        )
+
+    def test_student_submits_teacher_grades_and_xp_is_given(self):
+        self.client.force_login(self.pupil)
+        overview = self.client.get(reverse("api_practice")).json()
+        self.assertEqual(len(overview["stages"]), 13)
+        self.assertNotIn("answer", overview["stages"][0]["tasks"][0])
+        self.assertEqual(self.post("api_practice_task", [self.task.pk], {"code": "  "}).status_code, 400)
+        self.assertEqual(self.post("api_practice_task", [self.locked.pk], {"code": "x"}).status_code, 403)
+        sent = self.post("api_practice_task", [self.task.pk], {"code": "print('Привет')"})
+        self.assertEqual(sent.json()["task"]["submission"]["status"], "submitted")
+
+        self.assertEqual(self.client.get(reverse("api_admin_practice")).status_code, 403)
+        self.client.force_login(self.teacher)
+        queue = self.client.get(reverse("api_admin_practice")).json()
+        self.assertEqual(queue["counts"]["submitted"], 1)
+        submission_id = queue["items"][0]["id"]
+        self.assertIn("answer", queue["items"][0]["task"])
+        url = "api_admin_practice_grade"
+        self.assertEqual(self.post(url, [submission_id], {"status": "returned"}).status_code, 400)
+        self.post(url, [submission_id], {"status": "returned", "teacher_comment": "Добавь запятую"})
+
+        self.client.force_login(self.pupil)
+        boot = self.client.get(reverse("api_bootstrap")).json()
+        self.assertEqual(boot["practice"]["returned"], 1)
+        again = self.post("api_practice_task", [self.task.pk], {"code": "print('Привет, мир')"}).json()
+        self.assertEqual(again["task"]["submission"]["attempts"], 2)
+
+        self.client.force_login(self.teacher)
+        self.assertEqual(self.post(url, [submission_id], {"status": "accepted", "grade": 7}).status_code, 400)
+        self.post(url, [submission_id], {"status": "accepted", "grade": 5, "teacher_comment": "Молодец"})
+        self.client.force_login(self.pupil)
+        gamification = self.client.get(reverse("api_bootstrap")).json()["gamification"]
+        self.assertEqual(gamification["xp"], 60)
+        practice = next(b for b in gamification["badges"] if b["code"] == "practice")
+        self.assertEqual(practice["tier"], 1)
+        self.assertEqual(self.post("api_practice_task", [self.task.pk], {"code": "x"}).status_code, 409)
+
+    def test_announcements_only_teacher_can_post(self):
+        self.client.force_login(self.pupil)
+        self.assertEqual(self.post("api_announcements", body={"text": "Привет"}).status_code, 403)
+        self.client.force_login(self.teacher)
+        item = self.post("api_announcements", body={"text": "Завтра экзамен"}).json()["item"]
+        self.assertEqual(self.client.get(reverse("api_announcements")).json()["items"][0]["text"], "Завтра экзамен")
+        self.post("api_announcement_hide", [item["id"]])
+        self.assertEqual(self.client.get(reverse("api_announcements")).json()["items"], [])
+
+    def test_certificate_needs_all_stages(self):
+        self.client.force_login(self.pupil)
+        self.assertFalse(self.client.get(reverse("api_certificate")).json()["eligible"])
+        StudentProgress.objects.create(
+            user=self.pupil, passed=list(range(1, 14)), best={str(n): 90 for n in range(1, 14)}
+        )
+        data = self.client.get(reverse("api_certificate")).json()
+        self.assertTrue(data["eligible"])
+        self.assertEqual(data["name"], "Аза")
+        self.assertEqual(data["average"], 90)

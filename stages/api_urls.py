@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import api, arena
+from . import api, arena, classroom
 
 urlpatterns = [
     path("bootstrap/", api.bootstrap, name="api_bootstrap"),
@@ -22,6 +22,13 @@ urlpatterns = [
     path("exam-tickets/", api.exam_tickets, name="api_exam_tickets"),
     path("leaderboard/", api.leaderboard_view, name="api_leaderboard"),
     path("students/<int:user_id>/", arena.student_profile, name="api_student_profile"),
+    path("practice/", classroom.practice_overview, name="api_practice"),
+    path("practice/<int:task_id>/", classroom.practice_task, name="api_practice_task"),
+    path("admin/practice/", classroom.admin_practice, name="api_admin_practice"),
+    path("admin/practice/<int:submission_id>/", classroom.admin_practice_grade, name="api_admin_practice_grade"),
+    path("announcements/", classroom.announcements, name="api_announcements"),
+    path("announcements/<int:announcement_id>/hide/", classroom.announcement_hide, name="api_announcement_hide"),
+    path("certificate/", classroom.certificate, name="api_certificate"),
     path("daily/", arena.daily, name="api_daily"),
     path("duels/", arena.duels, name="api_duels"),
     path("duels/<int:duel_id>/", arena.duel_detail, name="api_duel_detail"),

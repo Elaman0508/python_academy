@@ -1,0 +1,132 @@
+import { useEffect, useState, type KeyboardEvent } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { api } from '../api'
+import { useApp } from '../App'
+import SubmissionBadge from '../components/SubmissionBadge'
+import type { PracticeTaskResponse } from '../types'
+
+export default function PracticeTaskPage() {
+  const { id = '' } = useParams()
+  const navigate = useNavigate()
+  const { user, refresh, lang } = useApp()
+  const [data, setData] = useState<PracticeTaskResponse | null>(null)
+  const [code, setCode] = useState('')
+  const [note, setNote] = useState('')
+  const [error, setError] = useState('')
+  const [sending, setSending] = useState(false)
+  const [sent, setSent] = useState(false)
+
+  useEffect(() => {
+    api.practiceTask(Number(id))
+      .then((result) => {
+        setData(result)
+        setCode(result.task.submission?.code ?? '')
+        setNote(result.task.submission?.note ?? '')
+      })
+      .catch((err) => setError(err.message))
+  }, [id, lang])
+
+  if (error && !data) return <div className="error-state">{error}</div>
+  if (!data) return <div className="skeleton-page" />
+
+  const { task, stage } = data
+  const submission = task.submission
+  const locked = submission?.status === 'accepted'
+
+  const send = async () => {
+    setSending(true)
+    setError('')
+    setSent(false)
+    try {
+      const result = await api.submitPractice(task.id, code, note)
+      setData(result)
+      setSent(true)
+      await refresh()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  // Tab inserts spaces instead of leaving the editor.
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key !== 'Tab') return
+    event.preventDefault()
+    const area = event.currentTarget
+    const { selectionStart, selectionEnd } = area
+    const next = `${code.slice(0, selectionStart)}    ${code.slice(selectionEnd)}`
+    setCode(next)
+    requestAnimationFrame(() => {
+      area.selectionStart = area.selectionEnd = selectionStart + 4
+    })
+  }
+
+  return (
+    <div className="page practice-task-page">
+      <button className="back-link" onClick={() => navigate('/practice')}>← Все задания</button>
+
+      <section className="panel task-hero">
+        <span className="eyebrow">
+          Этап {String(stage.order).padStart(2, '0')} · {stage.title} · {task.is_project ? 'Мини-проект' : `Задание ${task.order}`}
+        </span>
+        <h1>{task.title}</h1>
+        <p className="task-text">{task.description}</p>
+        <SubmissionBadge submission={submission} />
+        {task.hint && <p className="hint"><strong>Подсказка (видит только учитель):</strong> {task.hint}</p>}
+        {task.answer && <pre className="question-code">{task.answer}</pre>}
+      </section>
+
+      {submission?.teacher_comment && (
+        <section className={`panel teacher-note ${submission.status}`}>
+          <span className="eyebrow">Комментарий учителя</span>
+          <p>{submission.teacher_comment}</p>
+        </section>
+      )}
+
+      {!user.is_authenticated ? (
+        <div className="panel"><Link to="/login">Войдите</Link>, чтобы отправить решение.</div>
+      ) : !data.unlocked ? (
+        <div className="panel muted">Это задание откроется после сдачи теста предыдущего этапа.</div>
+      ) : (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <span className="eyebrow">Ваше решение</span>
+              <h2>{locked ? 'Решение принято' : 'Вставьте код'}</h2>
+            </div>
+            {submission && <span className="muted small">Отправок: {submission.attempts}</span>}
+          </div>
+          <textarea
+            className="code-editor"
+            value={code}
+            onChange={(event) => setCode(event.target.value)}
+            onKeyDown={onKeyDown}
+            placeholder={'# Напишите код здесь\nprint("Привет")'}
+            spellCheck={false}
+            readOnly={locked}
+            rows={14}
+          />
+          {!locked && (
+            <>
+              <input
+                className="note-input"
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder="Комментарий для учителя (необязательно)"
+                maxLength={500}
+              />
+              <div className="hero-actions">
+                <button className="primary-button" onClick={send} disabled={sending || !code.trim()}>
+                  {sending ? 'Отправляем…' : submission ? 'Отправить снова' : 'Отправить на проверку'}
+                </button>
+              </div>
+            </>
+          )}
+          {sent && <div className="success-note">Отправлено! Учитель проверит и поставит оценку.</div>}
+          {error && <div className="inline-error">{error}</div>}
+        </section>
+      )}
+    </div>
+  )
+}

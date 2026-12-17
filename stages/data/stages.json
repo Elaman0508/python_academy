@@ -67,6 +67,28 @@
           "hint_ky": "print() ичине бир нече маанини үтүр менен берсе болот. Алар боштук менен чыгат.",
           "answer_ru": "Первая строка: Кот\nВторая строка: Кот код\nОшибки нет: запятая внутри print() допустима.",
           "answer_ky": "Биринчи сап: Мышык\nЭкинчи сап: Мышык код\nКата жок: print() ичиндеги үтүр жол берилген."
+        },
+        {
+          "order": 6,
+          "title_ru": "Визитка",
+          "title_ky": "Визитка",
+          "description_ru": "Выведи свою визитку из 4 строк: имя, класс, любимый предмет и мечта. Сверху и снизу нарисуй рамку из звёздочек *****.",
+          "description_ky": "4 саптан турган визиткаңызды чыгарыңыз: атыңыз, классыңыз, жакшы көргөн сабагыңыз жана кыялыңыз. Үстүнө жана астына жылдызчалардан ***** алкак тартыңыз.",
+          "hint_ru": "Каждая строка — отдельный print().",
+          "hint_ky": "Ар бир сап — өзүнчө print().",
+          "answer_ru": "print('*****')\nprint('Имя: Аза')\nprint('Класс: 8')\nprint('Предмет: информатика')\nprint('Мечта: стать программистом')\nprint('*****')",
+          "answer_ky": "print('*****')\nprint('Аты: Аза')\n...\nprint('*****')"
+        },
+        {
+          "order": 7,
+          "title_ru": "Рисунок из символов",
+          "title_ky": "Белгилерден сүрөт",
+          "description_ru": "С помощью print нарисуй домик или ёлочку из символов / \\ | _ и *. Добавь комментарий # над каждой частью рисунка.",
+          "description_ky": "print менен / \\ | _ жана * белгилеринен үйчө же карагай тартыңыз. Сүрөттүн ар бир бөлүгүнүн үстүнө # комментарий кошуңуз.",
+          "hint_ru": "Обратную косую черту пиши дважды: '\\\\'.",
+          "hint_ky": "Тескери сызыкты эки жолу жазыңыз: '\\\\'.",
+          "answer_ru": "# крыша\nprint('  /\\\\')\nprint(' /  \\\\')\n# стены\nprint('|    |')\nprint('|____|')",
+          "answer_ky": "# чатыр\nprint('  /\\\\')\n..."
         }
       ]
     },
@@ -137,6 +159,28 @@
           "hint_ky": "Pythonдо бир убакта ыйгаруу иштейт: a, b = b, a.",
           "answer_ru": "a = 4\nb = 9\na, b = b, a\nprint(a, b)",
           "answer_ky": "a = 4\nb = 9\na, b = b, a\nprint(a, b)"
+        },
+        {
+          "order": 6,
+          "title_ru": "Анкета в переменных",
+          "title_ky": "Өзгөрмөлөрдөгү анкета",
+          "description_ru": "Создай переменные name (строка), age (int), height (float) и is_student (bool) про себя. Выведи каждое значение и его тип через type().",
+          "description_ky": "Өзүңүз жөнүндө name (сап), age (int), height (float) жана is_student (bool) өзгөрмөлөрүн түзүңүз. Ар бир маанини жана анын түрүн type() аркылуу чыгарыңыз.",
+          "hint_ru": "print(name, type(name))",
+          "hint_ky": "print(name, type(name))",
+          "answer_ru": "name = 'Аза'\nage = 14\nheight = 1.62\nis_student = True\nprint(name, type(name))\nprint(age, type(age))\nprint(height, type(height))\nprint(is_student, type(is_student))",
+          "answer_ky": "name = 'Аза'\n..."
+        },
+        {
+          "order": 7,
+          "title_ru": "Калькулятор покупки",
+          "title_ky": "Сатып алуу эсептегичи",
+          "description_ru": "Тетрадь стоит 45 сом, ручка 20 сом. Ты покупаешь 3 тетради и 2 ручки. Посчитай общую сумму, сдачу с 500 сом и выведи оба числа.",
+          "description_ky": "Дептер 45 сом, калем 20 сом турат. Сиз 3 дептер жана 2 калем сатып аласыз. Жалпы сумманы, 500 сомдон кайтарымды эсептеп, эки санды тең чыгарыңыз.",
+          "hint_ru": "total = 3 * 45 + 2 * 20",
+          "hint_ky": "total = 3 * 45 + 2 * 20",
+          "answer_ru": "notebook = 45\npen = 20\ntotal = 3 * notebook + 2 * pen\nprint('Итого:', total)\nprint('Сдача:', 500 - total)",
+          "answer_ky": "notebook = 45\n..."
         }
       ]
     },
@@ -210,6 +254,28 @@
           "hint_ky": "f-саптын ичинде туюнтма жазууга болот: {a + b}.",
           "answer_ru": "a = int(input())\nb = int(input())\nprint(f\"{a} + {b} = {a + b}\")",
           "answer_ky": "a = int(input())\nb = int(input())\nprint(f\"{a} + {b} = {a + b}\")"
+        },
+        {
+          "order": 6,
+          "title_ru": "Чек из магазина",
+          "title_ky": "Дүкөндүн чеги",
+          "description_ru": "Спроси название товара, цену и количество. Выведи чек: «Товар: хлеб, 2 шт. × 35.00 = 70.00 сом». Цены показывай с двумя знаками после точки.",
+          "description_ky": "Буюмдун атын, баасын жана санын сураңыз. Чек чыгарыңыз: «Товар: нан, 2 даана × 35.00 = 70.00 сом». Бааларды чекиттен кийин эки белги менен көрсөтүңүз.",
+          "hint_ru": "price = float(input()); f'{price:.2f}'",
+          "hint_ky": "price = float(input()); f'{price:.2f}'",
+          "answer_ru": "item = input('Товар: ')\nprice = float(input('Цена: '))\ncount = int(input('Количество: '))\nprint(f'Товар: {item}, {count} шт. × {price:.2f} = {price * count:.2f} сом')",
+          "answer_ky": "item = input('Товар: ')\n..."
+        },
+        {
+          "order": 7,
+          "title_ru": "Перевод валют",
+          "title_ky": "Валюта которуу",
+          "description_ru": "Спроси сумму в сомах и курс доллара. Выведи, сколько это долларов, с двумя знаками после точки: «1000 сом = 11.49 $».",
+          "description_ky": "Сомдогу сумманы жана доллардын курсун сураңыз. Канча доллар болорун чекиттен кийин эки белги менен чыгарыңыз: «1000 сом = 11.49 $».",
+          "hint_ru": "Раздели сомы на курс.",
+          "hint_ky": "Сомду курска бөлүңүз.",
+          "answer_ru": "som = float(input('Сумма в сомах: '))\nrate = float(input('Курс доллара: '))\nprint(f'{som:.0f} сом = {som / rate:.2f} $')",
+          "answer_ky": "som = float(input())\n..."
         }
       ]
     },
@@ -283,6 +349,28 @@
           "hint_ky": "Pythonдо чынжыр жазууга болот: 12 <= age <= 17.",
           "answer_ru": "age = int(input())\nif 12 <= age <= 17:\n    print(\"Подросток\")\nelse:\n    print(\"Нет\")",
           "answer_ky": "age = int(input())\nif 12 <= age <= 17:\n    print(\"Өспүрүм\")\nelse:\n    print(\"Жок\")"
+        },
+        {
+          "order": 6,
+          "title_ru": "Викторина",
+          "title_ky": "Викторина",
+          "description_ru": "Задай пользователю 3 вопроса о Python. За каждый верный ответ добавляй 1 балл. В конце выведи счёт и оценку: 3 — «Отлично», 2 — «Хорошо», иначе «Попробуй ещё».",
+          "description_ky": "Колдонуучуга Python жөнүндө 3 суроо бериңиз. Ар бир туура жооп үчүн 1 упай кошуңуз. Аягында упайды жана бааны чыгарыңыз: 3 — «Эң жакшы», 2 — «Жакшы», болбосо «Дагы аракет кыл».",
+          "hint_ru": "score = 0, потом if answer == '...': score += 1",
+          "hint_ky": "score = 0, анан if answer == '...': score += 1",
+          "answer_ru": "score = 0\nif input('2 + 2 = ') == '4':\n    score += 1\nif input('Функция вывода: ') == 'print':\n    score += 1\nif input('Тип числа 5: ') == 'int':\n    score += 1\nif score == 3:\n    print(score, 'Отлично')\nelif score == 2:\n    print(score, 'Хорошо')\nelse:\n    print(score, 'Попробуй ещё')",
+          "answer_ky": "score = 0\n..."
+        },
+        {
+          "order": 7,
+          "title_ru": "Калькулятор ИМТ",
+          "title_ky": "ДМИ эсептегичи",
+          "description_ru": "Спроси вес (кг) и рост (м). Посчитай индекс массы тела: вес / рост². Выведи результат с одним знаком и вывод: меньше 18.5 — «недостаток», до 25 — «норма», иначе — «избыток».",
+          "description_ky": "Салмакты (кг) жана бойду (м) сураңыз. Дене салмагынын индексин эсептеңиз: салмак / бой². Жыйынтыкты бир белги менен жана корутундуну чыгарыңыз: 18.5тен аз — «жетишсиз», 25ке чейин — «норма», болбосо — «ашыкча».",
+          "hint_ru": "bmi = weight / height ** 2",
+          "hint_ky": "bmi = weight / height ** 2",
+          "answer_ru": "weight = float(input('Вес: '))\nheight = float(input('Рост: '))\nbmi = weight / height ** 2\nif bmi < 18.5:\n    text = 'недостаток'\nelif bmi < 25:\n    text = 'норма'\nelse:\n    text = 'избыток'\nprint(f'ИМТ {bmi:.1f}: {text}')",
+          "answer_ky": "weight = float(input())\n..."
         }
       ]
     },
@@ -356,6 +444,28 @@
           "hint_ky": "print(i) ден кийин break чакырып, цикл биринчи дал келүүдө токтосун.",
           "answer_ru": "for i in range(1, 101):\n    if i % 7 == 0 and i > 20:\n        print(i)\n        break",
           "answer_ky": "for i in range(1, 101):\n    if i % 7 == 0 and i > 20:\n        print(i)\n        break"
+        },
+        {
+          "order": 6,
+          "title_ru": "Таблица умножения",
+          "title_ky": "Көбөйтүү таблицасы",
+          "description_ru": "Спроси число n и выведи для него таблицу умножения от 1 до 10 в виде «7 × 3 = 21».",
+          "description_ky": "n санын сурап, ал үчүн 1ден 10го чейинки көбөйтүү таблицасын «7 × 3 = 21» түрүндө чыгарыңыз.",
+          "hint_ru": "for i in range(1, 11):",
+          "hint_ky": "for i in range(1, 11):",
+          "answer_ru": "n = int(input('Число: '))\nfor i in range(1, 11):\n    print(f'{n} × {i} = {n * i}')",
+          "answer_ky": "n = int(input())\n..."
+        },
+        {
+          "order": 7,
+          "title_ru": "Угадай число",
+          "title_ky": "Санды тап",
+          "description_ru": "Загадай число в переменной secret = 7. Пользователь вводит числа, пока не угадает. Подсказывай «больше» или «меньше», а в конце выведи количество попыток.",
+          "description_ky": "secret = 7 өзгөрмөсүнө сан ойлоңуз. Колдонуучу тапканга чейин сан киргизет. «Чоңураак» же «кичирээк» деп айтып туруңуз, аягында аракеттердин санын чыгарыңыз.",
+          "hint_ru": "while guess != secret:",
+          "hint_ky": "while guess != secret:",
+          "answer_ru": "secret = 7\ntries = 0\nguess = None\nwhile guess != secret:\n    guess = int(input('Число: '))\n    tries += 1\n    if guess < secret:\n        print('больше')\n    elif guess > secret:\n        print('меньше')\nprint('Угадал за', tries, 'попыток')",
+          "answer_ky": "secret = 7\n..."
         }
       ]
     },
@@ -429,6 +539,28 @@
           "hint_ky": "Суманы len(scores)ке бөлүңүз; формат үчүн {average:.2f} колдонуңуз.",
           "answer_ru": "scores = [5, 4, 3, 5, 4]\ntotal = 0\nfor score in scores:\n    total += score\naverage = total / len(scores)\nprint(f\"{average:.2f}\")",
           "answer_ky": "scores = [5, 4, 3, 5, 4]\ntotal = 0\nfor score in scores:\n    total += score\naverage = total / len(scores)\nprint(f\"{average:.2f}\")"
+        },
+        {
+          "order": 6,
+          "title_ru": "Оценки класса",
+          "title_ky": "Класстын баалары",
+          "description_ru": "В списке grades = [5, 4, 3, 5, 2, 4, 5] оценки класса. Выведи среднюю оценку, лучшую, худшую и сколько пятёрок.",
+          "description_ky": "grades = [5, 4, 3, 5, 2, 4, 5] тизмесинде класстын баалары. Орточо бааны, эң жакшысын, эң начарын жана канча беш бар экенин чыгарыңыз.",
+          "hint_ru": "sum(), len(), max(), min(), count()",
+          "hint_ky": "sum(), len(), max(), min(), count()",
+          "answer_ru": "grades = [5, 4, 3, 5, 2, 4, 5]\nprint('Средняя:', round(sum(grades) / len(grades), 2))\nprint('Лучшая:', max(grades))\nprint('Худшая:', min(grades))\nprint('Пятёрок:', grades.count(5))",
+          "answer_ky": "grades = [5, 4, 3, 5, 2, 4, 5]\n..."
+        },
+        {
+          "order": 7,
+          "title_ru": "Список дел",
+          "title_ky": "Иштердин тизмеси",
+          "description_ru": "Спрашивай дела, пока пользователь не введёт пустую строку. Добавляй их в список. В конце выведи пронумерованный список дел и их количество.",
+          "description_ky": "Колдонуучу бош сап киргизгенге чейин иштерди сураңыз. Аларды тизмеге кошуңуз. Аягында номерленген иштердин тизмесин жана алардын санын чыгарыңыз.",
+          "hint_ru": "while True: ... if not task: break",
+          "hint_ky": "while True: ... if not task: break",
+          "answer_ru": "tasks = []\nwhile True:\n    task = input('Дело: ')\n    if not task:\n        break\n    tasks.append(task)\nfor i, task in enumerate(tasks, 1):\n    print(i, task)\nprint('Всего:', len(tasks))",
+          "answer_ky": "tasks = []\n..."
         }
       ]
     },
@@ -502,6 +634,28 @@
           "hint_ky": "x, y = point жазуусу кортежду ачуу деп аталат.",
           "answer_ru": "point = (4, 7)\nx, y = point\nprint(x * y)",
           "answer_ky": "point = (4, 7)\nx, y = point\nprint(x * y)"
+        },
+        {
+          "order": 6,
+          "title_ru": "Телефонная книга",
+          "title_ky": "Телефон китеби",
+          "description_ru": "Создай словарь из 3 контактов: имя → номер. Спроси имя и выведи номер, а если такого контакта нет — «Контакт не найден».",
+          "description_ky": "3 байланыштан турган сөздүк түзүңүз: ат → номер. Атты сурап, номерди чыгарыңыз, эгер андай байланыш жок болсо — «Байланыш табылган жок».",
+          "hint_ru": "contacts.get(name, 'Контакт не найден')",
+          "hint_ky": "contacts.get(name, 'Байланыш табылган жок')",
+          "answer_ru": "contacts = {'Аза': '0700 111 222', 'Бек': '0555 333 444', 'Нур': '0777 555 666'}\nname = input('Имя: ')\nprint(contacts.get(name, 'Контакт не найден'))",
+          "answer_ky": "contacts = {...}\n..."
+        },
+        {
+          "order": 7,
+          "title_ru": "Подсчёт слов",
+          "title_ky": "Сөздөрдү эсептөө",
+          "description_ru": "Спроси предложение и посчитай, сколько раз встречается каждое слово. Результат храни в словаре и выведи пары «слово: количество».",
+          "description_ky": "Сүйлөм сурап, ар бир сөз канча жолу кездешкенин эсептеңиз. Жыйынтыкты сөздүктө сактап, «сөз: саны» жуптарын чыгарыңыз.",
+          "hint_ru": "counts[word] = counts.get(word, 0) + 1",
+          "hint_ky": "counts[word] = counts.get(word, 0) + 1",
+          "answer_ru": "text = input('Предложение: ').lower()\ncounts = {}\nfor word in text.split():\n    counts[word] = counts.get(word, 0) + 1\nfor word, count in counts.items():\n    print(f'{word}: {count}')",
+          "answer_ky": "text = input().lower()\n..."
         }
       ]
     },
@@ -575,6 +729,28 @@
           "hint_ky": "return min(a, b), max(a, b) ачыла турган кортеж түзөт.",
           "answer_ru": "def min_max(a, b):\n    return min(a, b), max(a, b)\n\nlow, high = min_max(4, 9)\nprint(low, high)",
           "answer_ky": "def min_max(a, b):\n    return min(a, b), max(a, b)\n\nlow, high = min_max(4, 9)\nprint(low, high)"
+        },
+        {
+          "order": 6,
+          "title_ru": "Конвертер температуры",
+          "title_ky": "Температура которгуч",
+          "description_ru": "Напиши функции to_fahrenheit(c) и to_celsius(f). Проверь их: выведи, сколько будет 36.6 °C в °F и 100 °F в °C (с одним знаком после точки).",
+          "description_ky": "to_fahrenheit(c) жана to_celsius(f) функцияларын жазыңыз. Текшериңиз: 36.6 °C канча °F жана 100 °F канча °C болорун чыгарыңыз (чекиттен кийин бир белги).",
+          "hint_ru": "F = C * 9 / 5 + 32",
+          "hint_ky": "F = C * 9 / 5 + 32",
+          "answer_ru": "def to_fahrenheit(c):\n    return c * 9 / 5 + 32\n\ndef to_celsius(f):\n    return (f - 32) * 5 / 9\n\nprint(f'{to_fahrenheit(36.6):.1f}')\nprint(f'{to_celsius(100):.1f}')",
+          "answer_ky": "def to_fahrenheit(c):\n..."
+        },
+        {
+          "order": 7,
+          "title_ru": "Проверка пароля",
+          "title_ky": "Сырсөздү текшерүү",
+          "description_ru": "Напиши функцию check_password(password), которая возвращает True, если в пароле не меньше 8 символов и есть хотя бы одна цифра. Проверь её на трёх паролях.",
+          "description_ky": "check_password(password) функциясын жазыңыз: сырсөздө 8ден кем эмес белги жана жок дегенде бир сан болсо True кайтарсын. Аны үч сырсөздө текшериңиз.",
+          "hint_ru": "any(ch.isdigit() for ch in password)",
+          "hint_ky": "any(ch.isdigit() for ch in password)",
+          "answer_ru": "def check_password(password):\n    has_digit = any(ch.isdigit() for ch in password)\n    return len(password) >= 8 and has_digit\n\nprint(check_password('abc'))\nprint(check_password('python2026'))\nprint(check_password('password'))",
+          "answer_ky": "def check_password(password):\n..."
         }
       ]
     },
@@ -648,6 +824,28 @@
           "hint_ky": "Экөөнү да кичине тамгага айландырыңыз: \"python\" in text.lower().",
           "answer_ru": "text = input()\nif \"python\" in text.lower():\n    print(\"Да\")\nelse:\n    print(\"Нет\")",
           "answer_ky": "text = input()\nif \"python\" in text.lower():\n    print(\"Ооба\")\nelse:\n    print(\"Жок\")"
+        },
+        {
+          "order": 6,
+          "title_ru": "Палиндром",
+          "title_ky": "Палиндром",
+          "description_ru": "Спроси слово и выведи «Палиндром», если оно читается одинаково слева направо и справа налево (например, «шалаш»), иначе «Не палиндром». Регистр не учитывай.",
+          "description_ky": "Сөз сурап, ал солдон оңго жана оңдон солго бирдей окулса (мисалы, «шалаш») «Палиндром», болбосо «Палиндром эмес» деп чыгарыңыз. Регистрди эске албаңыз.",
+          "hint_ru": "word == word[::-1]",
+          "hint_ky": "word == word[::-1]",
+          "answer_ru": "word = input('Слово: ').lower()\nif word == word[::-1]:\n    print('Палиндром')\nelse:\n    print('Не палиндром')",
+          "answer_ky": "word = input().lower()\n..."
+        },
+        {
+          "order": 7,
+          "title_ru": "Инициалы",
+          "title_ky": "Инициалдар",
+          "description_ru": "Спроси полное имя из трёх слов (например, «асанов айбек бакытович»). Выведи фамилию с большой буквы и инициалы: «Асанов А. Б.».",
+          "description_ky": "Үч сөздөн турган толук атты сураңыз (мисалы, «асанов айбек бакытович»). Фамилияны баш тамга менен жана инициалдарды чыгарыңыз: «Асанов А. Б.».",
+          "hint_ru": "parts = name.split(); parts[1][0].upper()",
+          "hint_ky": "parts = name.split(); parts[1][0].upper()",
+          "answer_ru": "parts = input('ФИО: ').split()\nprint(f'{parts[0].capitalize()} {parts[1][0].upper()}. {parts[2][0].upper()}.')",
+          "answer_ky": "parts = input().split()\n..."
         }
       ]
     },
@@ -721,6 +919,28 @@
           "hint_ky": "finally блогу ката болдубу-болбодубу, баары бир аткарылат.",
           "answer_ru": "try:\n    with open(\"missing.txt\", encoding=\"utf-8\") as file:\n        file.read()\nexcept FileNotFoundError:\n    print(\"Файла нет\")\nfinally:\n    print(\"Проверка завершена\")",
           "answer_ky": "try:\n    with open(\"missing.txt\", encoding=\"utf-8\") as file:\n        file.read()\nexcept FileNotFoundError:\n    print(\"Файл жок\")\nfinally:\n    print(\"Текшерүү аяктады\")"
+        },
+        {
+          "order": 6,
+          "title_ru": "Дневник",
+          "title_ky": "Күндөлүк",
+          "description_ru": "Спроси запись дня и допиши её новой строкой в файл diary.txt. Потом прочитай файл и выведи все записи с номерами.",
+          "description_ky": "Күндүн жазуусун сурап, аны diary.txt файлына жаңы сап менен кошуңуз. Анан файлды окуп, бардык жазууларды номерлери менен чыгарыңыз.",
+          "hint_ru": "open('diary.txt', 'a', encoding='utf-8')",
+          "hint_ky": "open('diary.txt', 'a', encoding='utf-8')",
+          "answer_ru": "entry = input('Запись: ')\nwith open('diary.txt', 'a', encoding='utf-8') as f:\n    f.write(entry + '\\n')\nwith open('diary.txt', encoding='utf-8') as f:\n    for i, line in enumerate(f, 1):\n        print(i, line.strip())",
+          "answer_ky": "entry = input()\n..."
+        },
+        {
+          "order": 7,
+          "title_ru": "Надёжный калькулятор",
+          "title_ky": "Ишенимдүү эсептегич",
+          "description_ru": "Спроси два числа и выведи результат деления. Если ввели не число — выведи «Нужно ввести число», если делят на ноль — «На ноль делить нельзя». Программа не должна падать.",
+          "description_ky": "Эки сан сурап, бөлүүнүн жыйынтыгын чыгарыңыз. Сан эмес нерсе киргизилсе — «Сан киргизүү керек», нөлгө бөлүнсө — «Нөлгө бөлүүгө болбойт» деп чыгарыңыз. Программа токтоп калбашы керек.",
+          "hint_ru": "except ValueError: ... except ZeroDivisionError: ...",
+          "hint_ky": "except ValueError: ... except ZeroDivisionError: ...",
+          "answer_ru": "try:\n    a = float(input('a: '))\n    b = float(input('b: '))\n    print(a / b)\nexcept ValueError:\n    print('Нужно ввести число')\nexcept ZeroDivisionError:\n    print('На ноль делить нельзя')",
+          "answer_ky": "try:\n..."
         }
       ]
     },
@@ -794,6 +1014,28 @@
           "hint_ky": "if __name__ == \"__main__\": шартын текшерип, printти блоктун ичине коюңуз.",
           "answer_ru": "if __name__ == \"__main__\":\n    print(\"Запущено напрямую\")",
           "answer_ky": "if __name__ == \"__main__\":\n    print(\"Түз иштетилди\")"
+        },
+        {
+          "order": 6,
+          "title_ru": "Генератор паролей",
+          "title_ky": "Сырсөз генератору",
+          "description_ru": "С помощью модуля random создай пароль из 10 случайных символов (буквы и цифры). Используй модуль string. Выведи 3 разных пароля.",
+          "description_ky": "random модулу менен 10 кокустук белгиден (тамгалар жана сандар) сырсөз түзүңүз. string модулун колдонуңуз. 3 башка сырсөз чыгарыңыз.",
+          "hint_ru": "random.choice(string.ascii_letters + string.digits)",
+          "hint_ky": "random.choice(string.ascii_letters + string.digits)",
+          "answer_ru": "import random\nimport string\n\nchars = string.ascii_letters + string.digits\nfor _ in range(3):\n    print(''.join(random.choice(chars) for _ in range(10)))",
+          "answer_ky": "import random\n..."
+        },
+        {
+          "order": 7,
+          "title_ru": "Сколько дней до каникул",
+          "title_ky": "Каникулга чейин канча күн",
+          "description_ru": "С помощью модуля datetime посчитай, сколько дней осталось до 1 июня следующего года, и выведи сегодняшнюю дату в формате ДД.ММ.ГГГГ.",
+          "description_ky": "datetime модулу менен кийинки жылдын 1-июнуна чейин канча күн калганын эсептеп, бүгүнкү күндү КК.АА.ЖЖЖЖ форматында чыгарыңыз.",
+          "hint_ru": "date.today(); (target - today).days",
+          "hint_ky": "date.today(); (target - today).days",
+          "answer_ru": "from datetime import date\n\ntoday = date.today()\ntarget = date(today.year + 1, 6, 1)\nprint(today.strftime('%d.%m.%Y'))\nprint('Дней до каникул:', (target - today).days)",
+          "answer_ky": "from datetime import date\n..."
         }
       ]
     },
@@ -867,6 +1109,28 @@
           "hint_ky": "class Dog(Animal): деп жазып, ичинде speak() жарыялоо жетиштүү.",
           "answer_ru": "class Animal:\n    def speak(self):\n        return \"Звук\"\n\nclass Dog(Animal):\n    def speak(self):\n        return \"Гав\"\n\nprint(Animal().speak())\nprint(Dog().speak())",
           "answer_ky": "class Animal:\n    def speak(self):\n        return \"Үн\"\n\nclass Dog(Animal):\n    def speak(self):\n        return \"Ав\"\n\nprint(Animal().speak())\nprint(Dog().speak())"
+        },
+        {
+          "order": 6,
+          "title_ru": "Банковский счёт",
+          "title_ky": "Банк эсеби",
+          "description_ru": "Создай класс BankAccount с владельцем и балансом. Добавь методы deposit(amount) и withdraw(amount). Снять больше, чем есть на счёте, нельзя — выведи предупреждение.",
+          "description_ky": "Ээси жана балансы бар BankAccount классын түзүңүз. deposit(amount) жана withdraw(amount) методдорун кошуңуз. Эсептегиден көп акча алууга болбойт — эскертүү чыгарыңыз.",
+          "hint_ru": "if amount > self.balance: print(...)",
+          "hint_ky": "if amount > self.balance: print(...)",
+          "answer_ru": "class BankAccount:\n    def __init__(self, owner, balance=0):\n        self.owner = owner\n        self.balance = balance\n\n    def deposit(self, amount):\n        self.balance += amount\n\n    def withdraw(self, amount):\n        if amount > self.balance:\n            print('Недостаточно средств')\n        else:\n            self.balance -= amount\n\nacc = BankAccount('Аза', 100)\nacc.deposit(50)\nacc.withdraw(500)\nprint(acc.balance)",
+          "answer_ky": "class BankAccount:\n..."
+        },
+        {
+          "order": 7,
+          "title_ru": "Питомцы",
+          "title_ky": "Үй жаныбарлары",
+          "description_ru": "Создай класс Pet с именем и методом speak(). Сделай наследников Cat и Dog, которые по-своему говорят «Мяу» и «Гав». Положи нескольких питомцев в список и вызови speak() у каждого.",
+          "description_ky": "Аты жана speak() методу бар Pet классын түзүңүз. «Мяу» жана «Гав» деп өзүнчө сүйлөгөн Cat жана Dog мураскорлорун жасаңыз. Бир нече жаныбарды тизмеге салып, ар биринен speak() чакырыңыз.",
+          "hint_ru": "class Cat(Pet): def speak(self): ...",
+          "hint_ky": "class Cat(Pet): def speak(self): ...",
+          "answer_ru": "class Pet:\n    def __init__(self, name):\n        self.name = name\n\n    def speak(self):\n        return '...'\n\nclass Cat(Pet):\n    def speak(self):\n        return 'Мяу'\n\nclass Dog(Pet):\n    def speak(self):\n        return 'Гав'\n\nfor pet in [Cat('Мурка'), Dog('Шарик')]:\n    print(pet.name, pet.speak())",
+          "answer_ky": "class Pet:\n..."
         }
       ]
     },
@@ -940,6 +1204,28 @@
           "hint_ky": "request параметрин берип, чыныгы views.pyдегидей return менен текст кайтарыңыз.",
           "answer_ru": "def home(request):\n    return \"Привет из Django!\"\n\nprint(home(\"GET /\"))",
           "answer_ky": "def home(request):\n    return \"Салам, Django!\"\n\nprint(home(\"GET /\"))"
+        },
+        {
+          "order": 6,
+          "title_ru": "Консольная записная книжка",
+          "title_ky": "Консолдук дептерче",
+          "description_ru": "Сделай программу с меню: 1 — добавить заметку, 2 — показать все, 3 — удалить по номеру, 0 — выход. Заметки храни в списке, а при выходе сохраняй их в файл notes.txt.",
+          "description_ky": "Меню менен программа жасаңыз: 1 — жазуу кошуу, 2 — баарын көрсөтүү, 3 — номери боюнча өчүрүү, 0 — чыгуу. Жазууларды тизмеде сактап, чыгарда notes.txt файлына жазыңыз.",
+          "hint_ru": "while True + if/elif по выбору меню.",
+          "hint_ky": "while True + меню тандоосу боюнча if/elif.",
+          "answer_ru": "notes = []\nwhile True:\n    choice = input('1-добавить 2-показать 3-удалить 0-выход: ')\n    if choice == '1':\n        notes.append(input('Заметка: '))\n    elif choice == '2':\n        for i, note in enumerate(notes, 1):\n            print(i, note)\n    elif choice == '3':\n        notes.pop(int(input('Номер: ')) - 1)\n    elif choice == '0':\n        with open('notes.txt', 'w', encoding='utf-8') as f:\n            f.write('\\n'.join(notes))\n        break",
+          "answer_ky": "notes = []\n..."
+        },
+        {
+          "order": 7,
+          "title_ru": "Игра «Камень, ножницы, бумага»",
+          "title_ky": "«Таш, кайчы, кагаз» оюну",
+          "description_ru": "Напиши игру против компьютера до 3 побед. Компьютер выбирает случайно (random.choice). После каждого раунда выводи счёт, в конце — победителя.",
+          "description_ky": "Компьютерге каршы 3 жеңишке чейин оюн жазыңыз. Компьютер кокустан тандайт (random.choice). Ар бир раунддан кийин упайды, аягында жеңүүчүнү чыгарыңыз.",
+          "hint_ru": "Победы храни в словаре: beats = {'камень': 'ножницы', ...}",
+          "hint_ky": "Жеңиштерди сөздүктө сактаңыз: beats = {'таш': 'кайчы', ...}",
+          "answer_ru": "import random\n\nbeats = {'камень': 'ножницы', 'ножницы': 'бумага', 'бумага': 'камень'}\nme = pc = 0\nwhile me < 3 and pc < 3:\n    mine = input('камень/ножницы/бумага: ')\n    if mine not in beats:\n        continue\n    comp = random.choice(list(beats))\n    if beats[mine] == comp:\n        me += 1\n    elif beats[comp] == mine:\n        pc += 1\n    print(f'Компьютер: {comp}. Счёт {me}:{pc}')\nprint('Вы победили!' if me == 3 else 'Победил компьютер')",
+          "answer_ky": "import random\n..."
         }
       ]
     }

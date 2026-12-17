@@ -6,6 +6,9 @@ import { RankEmblem } from '../components/Emblem'
 
 const crumbs: [string, string][] = [
   ['/admin/feedback', 'Обращения'],
+  ['/admin/practice', 'Проверка работ'],
+  ['/practice', 'Практика'],
+  ['/certificate', 'Сертификат'],
   ['/admin', 'Аналитика'],
   ['/progress', 'Прогресс'],
   ['/support', 'Поддержка'],
@@ -26,6 +29,7 @@ function crumbFor(pathname: string) {
 const nav = [
   { to: '/', label: 'Карта этапов', hint: 'Главная' },
   { to: '/progress', label: 'Мой прогресс', hint: 'Статистика' },
+  { to: '/practice', label: 'Практика', hint: 'Задания с проверкой' },
   { to: '/leaderboard', label: 'Рейтинг', hint: 'Лучшие ученики' },
   { to: '/duels', label: 'Дуэли', hint: 'Сразись с одноклассником' },
   { to: '/exam', label: 'Экзамен', hint: 'Билеты для устного экзамена' },
@@ -33,7 +37,7 @@ const nav = [
 ]
 
 export default function Layout() {
-  const { user, gamification, lang, feedbackNew, duelsMyTurn, logout, changeLang } = useApp()
+  const { user, gamification, lang, feedbackNew, duelsMyTurn, practiceCounts, logout, changeLang } = useApp()
   const navigate = useNavigate()
   const location = useLocation()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -64,7 +68,7 @@ export default function Layout() {
           onClick={() => setMenuOpen((open) => !open)}
         >
           {menuOpen ? '✕' : '☰'}
-          {!menuOpen && ((feedbackNew > 0 && user.is_staff) || duelsMyTurn > 0) && <span className="menu-dot" />}
+          {!menuOpen && ((user.is_staff && (feedbackNew > 0 || practiceCounts.pending > 0)) || duelsMyTurn > 0 || practiceCounts.returned > 0) && <span className="menu-dot" />}
         </button>
         </div>
 
@@ -83,6 +87,7 @@ export default function Layout() {
                 <small>{item.hint}</small>
               </span>
               {item.to === '/duels' && duelsMyTurn > 0 && <span className="nav-count">{duelsMyTurn}</span>}
+              {item.to === '/practice' && practiceCounts.returned > 0 && <span className="nav-count">{practiceCounts.returned}</span>}
             </NavLink>
           ))}
 
@@ -99,6 +104,17 @@ export default function Layout() {
                   Аналитика
                   <small>Студенты и отчёты</small>
                 </span>
+              </NavLink>
+              <NavLink
+                to="/admin/practice"
+                className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+              >
+                <span className="nav-dot violet" />
+                <span>
+                  Проверка работ
+                  <small>Практика учеников</small>
+                </span>
+                {practiceCounts.pending > 0 && <span className="nav-count">{practiceCounts.pending}</span>}
               </NavLink>
               <NavLink
                 to="/admin/feedback"
@@ -177,7 +193,8 @@ export default function Layout() {
           </div>
         </header>
         <div className="page-content">
-          <Outlet />
+          {/* A language switch reloads the page's data; a running test or duel keeps its state. */}
+          <Outlet key={/\/test$|^\/duels\/\d/.test(location.pathname) ? 'keep' : lang} />
         </div>
       </main>
     </div>

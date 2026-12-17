@@ -156,6 +156,12 @@ def serialize_question(item, lang, with_answer=False):
     return payload
 
 
+def practice_counts(user):
+    from .classroom import practice_counts as counts  # classroom imports this module
+
+    return counts(user)
+
+
 def duels_my_turn(user):
     from .arena import duels_my_turn as count  # arena imports this module
 
@@ -179,6 +185,7 @@ def bootstrap(request):
             Feedback.objects.filter(status="new").count() if request.user.is_staff else 0
         ),
         "duels_my_turn": duels_my_turn(request.user),
+        "practice": practice_counts(request.user),
     })
 
 

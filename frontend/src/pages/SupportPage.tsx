@@ -3,9 +3,10 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useApp } from '../App'
 import type { FeedbackItem, Option } from '../types'
+import { dateLocale } from '../i18n'
 
 const formatDate = (value: string) =>
-  new Date(value).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  new Date(value).toLocaleString(dateLocale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 export default function SupportPage() {
   const { user } = useApp()

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
-import type { StageDetail } from '../types'
+import SubmissionBadge from '../components/SubmissionBadge'
+import type { StageDetail, Submission } from '../types'
+import { dateLocale } from '../i18n'
 
 export default function LessonPage() {
   const { slug = '' } = useParams()
@@ -9,22 +11,17 @@ export default function LessonPage() {
   const [data, setData] = useState<StageDetail | null>(null)
   const [error, setError] = useState('')
   const [starting, setStarting] = useState(false)
-  const storageKey = `tickets-done-${slug}`
-  const [doneTickets, setDoneTickets] = useState<number[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(storageKey) || '[]') as number[]
-    } catch {
-      return []
-    }
-  })
+  const [submissions, setSubmissions] = useState<Record<number, Submission | null>>({})
 
-  const toggleTicket = (id: number) => {
-    setDoneTickets((current) => {
-      const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
-      localStorage.setItem(storageKey, JSON.stringify(next))
-      return next
-    })
-  }
+  useEffect(() => {
+    api.practice()
+      .then((overview) => {
+        const map: Record<number, Submission | null> = {}
+        overview.stages.forEach((group) => group.tasks.forEach((task) => { map[task.id] = task.submission }))
+        setSubmissions(map)
+      })
+      .catch(() => setSubmissions({}))
+  }, [slug])
 
   useEffect(() => {
     api.stage(slug).then(setData).catch((err) => setError(err.message))
@@ -99,33 +96,24 @@ export default function LessonPage() {
         </article>
 
         <aside className="panel tasks-panel">
-          <h2>Билеты практики</h2>
-          <p className="muted">Решите каждый билет сами в редакторе кода, затем отметьте его. Ответов здесь нет — только честная практика.</p>
+          <h2>Практика</h2>
+          <p className="muted">Решите задания сами и отправьте учителю на проверку — он поставит оценку.</p>
           <div className="ticket-list">
             {assignments.map((item, index) => {
-              const done = doneTickets.includes(item.id)
+              const submission = submissions[item.id] ?? null
               return (
-                <div key={item.id} className={`ticket${done ? ' done' : ''}`}>
+                <Link key={item.id} to={`/practice/${item.id}`} className={`ticket${submission?.status === 'accepted' ? ' done' : ''}`}>
                   <div className="ticket-head">
-                    <span className="ticket-number">Билет № {String(index + 1).padStart(2, '0')}</span>
-                    <button className={`ticket-toggle${done ? ' on' : ''}`} onClick={() => toggleTicket(item.id)}>
-                      {done ? '✓ Решено' : 'Отметить решённым'}
-                    </button>
+                    <span className="ticket-number">{index >= 5 ? 'Мини-проект' : `Задание ${String(index + 1).padStart(2, '0')}`}</span>
+                    <SubmissionBadge submission={submission} />
                   </div>
                   <strong className="ticket-title">{item.title}</strong>
                   {item.description && <p>{item.description}</p>}
-                  {item.hint && <p className="hint"><strong>Подсказка (видит только учитель):</strong> {item.hint}</p>}
-                  {item.answer && <p className="answer"><strong>Ответ (видит только учитель):</strong> {item.answer}</p>}
-                </div>
+                </Link>
               )
             })}
-            {!assignments.length && <p className="muted">Для этого этапа билетов нет.</p>}
+            {!assignments.length && <p className="muted">Для этого этапа заданий нет.</p>}
           </div>
-          {assignments.length > 0 && (
-            <div className="ticket-progress">
-              Решено {assignments.filter((item) => doneTickets.includes(item.id)).length} из {assignments.length}
-            </div>
-          )}
         </aside>
       </div>
 
@@ -136,7 +124,7 @@ export default function LessonPage() {
             {data.results.map((result) => (
               <div key={result.id} className={`mini-result ${result.passed ? 'ok' : 'bad'}`}>
                 <strong>{result.score}%</strong>
-                <span>{result.duration || '—'} · {new Date(result.created_at).toLocaleDateString('ru-RU')}</span>
+                <span>{result.duration || '—'} · {new Date(result.created_at).toLocaleDateString(dateLocale())}</span>
                 {result.is_practice && <small className="muted">тренировка</small>}
               </div>
             ))}

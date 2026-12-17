@@ -16,6 +16,7 @@ import { api } from '../api'
 import Avatar from '../components/Avatar'
 import WeakTopicsPanel from '../components/WeakTopicsPanel'
 import type { AdminAnalytics } from '../types'
+import { dateLocale } from '../i18n'
 
 const statusOptions = [
   { value: '', label: 'Все статусы' },
@@ -271,7 +272,7 @@ export default function AdminPage() {
                       {item.is_practice && <span className="table-tag">тренировка</span>}
                     </td>
                     <td>{item.duration || '—'}</td>
-                    <td className="muted">{new Date(item.created_at).toLocaleString('ru-RU')}</td>
+                    <td className="muted">{new Date(item.created_at).toLocaleString(dateLocale())}</td>
                   </tr>
                 ))}
                 {!data.recent.length && (
@@ -338,7 +339,7 @@ export default function AdminPage() {
                   <td>{student.attempts}</td>
                   <td className="muted">
                     {student.last_attempt
-                      ? new Date(student.last_attempt.created_at).toLocaleDateString('ru-RU')
+                      ? new Date(student.last_attempt.created_at).toLocaleDateString(dateLocale())
                       : '—'}
                   </td>
                   <td>

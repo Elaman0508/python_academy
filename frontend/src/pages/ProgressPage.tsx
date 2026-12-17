@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   Area,
   AreaChart,
@@ -13,6 +13,7 @@ import { api } from '../api'
 import AchievementGrid from '../components/AchievementGrid'
 import WeakTopicsPanel from '../components/WeakTopicsPanel'
 import type { ProgressResponse, WeakTopic } from '../types'
+import { dateLocale } from '../i18n'
 
 export default function ProgressPage() {
   const [data, setData] = useState<ProgressResponse | null>(null)
@@ -56,7 +57,7 @@ export default function ProgressPage() {
         <div className="kpi-card accent-violet">
           <span>Общий прогресс</span>
           <strong>{stats.percent}%</strong>
-          <small>{stats.passed} из {stats.total} этапов</small>
+          <small>{`${stats.passed} из ${stats.total} этапов`}</small>
         </div>
         <div className="kpi-card accent-teal">
           <span>Средний балл</span>
@@ -85,6 +86,13 @@ export default function ProgressPage() {
         </div>
       </div>
 
+      <Link to="/certificate" className={`panel certificate-banner${stats.passed >= stats.total ? ' ready' : ''}`}>
+        <strong>{stats.passed >= stats.total ? 'Сертификат готов — скачайте PDF' : 'Сертификат об окончании курса'}</strong>
+        <span className="muted">
+          {stats.passed >= stats.total ? 'Поздравляем с окончанием курса!' : `Откроется после всех этапов: сдано ${stats.passed} из ${stats.total}`}
+        </span>
+      </Link>
+
       {gamification.badges.length > 0 && (
         <section className="panel badge-panel">
           <div className="panel-head">
@@ -93,7 +101,7 @@ export default function ProgressPage() {
               <h2>Достижения</h2>
             </div>
             <span className="muted">
-              {gamification.badges.filter((badge) => badge.earned).length} из {gamification.badges.length}
+              {`${gamification.badges.filter((badge) => badge.earned).length} из ${gamification.badges.length}`}
             </span>
           </div>
           <AchievementGrid badges={gamification.badges} />
@@ -174,7 +182,7 @@ export default function ProgressPage() {
                       <span className={`score-badge ${item.passed ? 'ok' : 'bad'}`}>{item.score}%</span>
                     </td>
                     <td>{item.duration || '—'}</td>
-                    <td className="muted">{new Date(item.created_at).toLocaleDateString('ru-RU')}</td>
+                    <td className="muted">{new Date(item.created_at).toLocaleDateString(dateLocale())}</td>
                   </tr>
                 ))}
                 {!recent.length && (

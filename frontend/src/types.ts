@@ -57,6 +57,7 @@ export interface Bootstrap {
   }
   feedback_new: number
   duels_my_turn: number
+  practice: { pending: number; returned: number }
 }
 
 export interface StageSummary {
@@ -416,4 +417,74 @@ export interface StudentProfileResponse {
     }[]
   }
   can_challenge: boolean
+}
+
+export interface Submission {
+  id: number
+  status: 'submitted' | 'accepted' | 'returned'
+  status_label: string
+  grade: number | null
+  teacher_comment: string
+  note: string
+  attempts: number
+  submitted_at: string
+  graded_at: string | null
+  xp: number
+  code?: string
+}
+
+export interface PracticeTask {
+  id: number
+  order: number
+  title: string
+  description: string
+  is_project: boolean
+  submission: Submission | null
+  hint?: string
+  answer?: string
+}
+
+export interface PracticeOverview {
+  stages: { order: number; slug: string; title: string; unlocked: boolean; tasks: PracticeTask[] }[]
+  summary: { total: number; accepted: number; submitted: number; returned: number }
+  xp: Record<string, number>
+}
+
+export interface PracticeTaskResponse {
+  task: PracticeTask
+  stage: { order: number; slug: string; title: string }
+  unlocked: boolean
+}
+
+export interface AdminPracticeItem extends Submission {
+  student: { id: number; display_name: string; username: string; avatar_url: string | null }
+  task: PracticeTask
+  stage: { order: number; title: string }
+}
+
+export interface AdminPracticeResponse {
+  items: AdminPracticeItem[]
+  counts: { submitted: number; accepted: number; returned: number }
+  status: string
+}
+
+export interface Announcement {
+  id: number
+  text: string
+  created_at: string
+  author: string
+}
+
+export interface CertificateResponse {
+  eligible: boolean
+  passed?: number
+  total?: number
+  number?: string
+  name?: string
+  completed_at?: string
+  stages?: number
+  average?: number
+  practice?: number
+  rank?: string
+  xp?: number
 }

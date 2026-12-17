@@ -7,7 +7,13 @@ import type {
   FeedbackListResponse,
   AdminStudentResponse,
   Attempt,
+  AdminPracticeResponse,
+  Announcement,
   Bootstrap,
+  CertificateResponse,
+  PracticeOverview,
+  PracticeTaskResponse,
+  Submission,
   DailyResponse,
   Duel,
   DuelsResponse,
@@ -84,6 +90,18 @@ export const api = {
   },
   leaderboard: (period: 'all' | 'week' = 'all') =>
     request<LeaderboardResponse>(`/api/leaderboard/${period === 'week' ? '?period=week' : ''}`),
+  practice: () => request<PracticeOverview>('/api/practice/'),
+  practiceTask: (id: number) => request<PracticeTaskResponse>(`/api/practice/${id}/`),
+  submitPractice: (id: number, code: string, note: string) =>
+    post<PracticeTaskResponse>(`/api/practice/${id}/`, { code, note }),
+  adminPractice: (status: string) =>
+    request<AdminPracticeResponse>(`/api/admin/practice/?status=${status}`),
+  gradePractice: (id: number, body: { status: string; grade?: number; teacher_comment: string }) =>
+    post<{ item: Submission }>(`/api/admin/practice/${id}/`, body),
+  announcements: () => request<{ items: Announcement[] }>('/api/announcements/'),
+  addAnnouncement: (text: string) => post<{ item: Announcement }>('/api/announcements/', { text }),
+  hideAnnouncement: (id: number) => post<{ ok: boolean }>(`/api/announcements/${id}/hide/`),
+  certificate: () => request<CertificateResponse>('/api/certificate/'),
   studentProfile: (id: number) => request<StudentProfileResponse>(`/api/students/${id}/`),
   daily: () => request<DailyResponse>('/api/daily/'),
   answerDaily: (answer: string[]) => post<DailyResponse>('/api/daily/', { answer }),

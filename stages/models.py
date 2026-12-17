@@ -2,6 +2,7 @@ import random
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from courses.utils import localized
 
@@ -358,3 +359,59 @@ class Duel(models.Model):
         if user.pk == self.opponent_id:
             return "opponent"
         return None
+
+
+SUBMISSION_STATUSES = [
+    ("submitted", "На проверке"),
+    ("accepted", "Принято"),
+    ("returned", "На доработку"),
+]
+
+
+class PracticeSubmission(models.Model):
+    """A student's solution of a practice task, graded by the teacher."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name="practice_submissions", verbose_name="Ученик",
+    )
+    assignment = models.ForeignKey(
+        StageAssignment, on_delete=models.CASCADE, related_name="submissions", verbose_name="Задание"
+    )
+    code = models.TextField("Решение")
+    note = models.CharField("Комментарий ученика", max_length=500, blank=True)
+    status = models.CharField("Статус", max_length=20, choices=SUBMISSION_STATUSES, default="submitted")
+    grade = models.PositiveSmallIntegerField("Оценка", null=True, blank=True)
+    teacher_comment = models.TextField("Комментарий учителя", blank=True)
+    attempts = models.PositiveSmallIntegerField("Отправок", default=1)
+    created_at = models.DateTimeField("Первая отправка", auto_now_add=True)
+    submitted_at = models.DateTimeField("Последняя отправка", default=timezone.now)
+    graded_at = models.DateTimeField("Проверено", null=True, blank=True)
+
+    class Meta:
+        ordering = ["-submitted_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["user", "assignment"], name="one_submission_per_task"),
+        ]
+        verbose_name = "Решение задания"
+        verbose_name_plural = "Решения заданий"
+
+    def __str__(self):
+        return f"{self.user} — {self.assignment} ({self.status})"
+
+
+class Announcement(models.Model):
+    text = models.TextField("Текст")
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="Автор"
+    )
+    is_active = models.BooleanField("Показывать", default=True)
+    created_at = models.DateTimeField("Создано", auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        verbose_name = "Объявление"
+        verbose_name_plural = "Объявления"
+
+    def __str__(self):
+        return self.text[:60]

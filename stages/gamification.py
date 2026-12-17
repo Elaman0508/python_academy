@@ -5,7 +5,7 @@ from django.utils import timezone
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 
-from .models import DailyAnswer, Duel, StageResult, StudentProgress
+from .models import DailyAnswer, Duel, PracticeSubmission, StageResult, StudentProgress
 
 XP_PER_CORRECT = 10
 XP_PER_SCORE_POINT = 1
@@ -17,6 +17,8 @@ XP_DAILY_WRONG = 5
 XP_DUEL_PLAYED = 10
 XP_DUEL_WIN = 50
 XP_DUEL_DRAW = 25
+# Practice tasks accepted by the teacher, by grade.
+XP_PRACTICE = {3: 20, 4: 40, 5: 60}
 
 # Game-style ranks: every rank has three divisions (III → II → I), one per level.
 RANKS = [
@@ -105,7 +107,15 @@ RESULT_FIELDS = ("score", "correct", "passed", "stage_id", "created_at", "durati
 def collect_activity(user_ids):
     """Bonus XP events (daily question, duels) and counters per user id."""
     events = {uid: [] for uid in user_ids}
-    stats = {uid: {"daily_correct": 0, "duels": 0, "duel_wins": 0} for uid in user_ids}
+    stats = {uid: {"daily_correct": 0, "duels": 0, "duel_wins": 0, "practice": 0} for uid in user_ids}
+    for row in PracticeSubmission.objects.filter(user_id__in=user_ids, status="accepted").values(
+        "user_id", "grade", "graded_at"
+    ):
+        events[row["user_id"]].append({
+            "created_at": row["graded_at"],
+            "xp": XP_PRACTICE.get(row["grade"], 0),
+        })
+        stats[row["user_id"]]["practice"] += 1
     for row in DailyAnswer.objects.filter(user_id__in=user_ids).values(
         "user_id", "is_correct", "created_at"
     ):
@@ -146,6 +156,7 @@ ACHIEVEMENTS = [
     ("duels", "Дуэлянт", "Сыграно дуэлей", (1, 10, 30)),
     ("wins", "Гладиатор", "Побед в дуэлях", (1, 5, 20)),
     ("grind", "Упорство", "Попыток тестов", (10, 50, 150)),
+    ("practice", "Практик", "Практических заданий принято учителем", (1, 15, 40)),
 ]
 
 
@@ -168,6 +179,7 @@ def achievement_counts(results, activity, passed_count, stats):
         "duels": stats.get("duels", 0),
         "wins": stats.get("duel_wins", 0),
         "grind": len(results),
+        "practice": stats.get("practice", 0),
     }
 
 

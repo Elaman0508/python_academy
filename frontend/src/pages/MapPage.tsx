@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useApp } from '../App'
+import Announcements from '../components/Announcements'
 import DailyQuestion from '../components/DailyQuestion'
 import { AchievementEmblem, RankEmblem } from '../components/Emblem'
 import type { StagesResponse } from '../types'
@@ -82,6 +83,7 @@ export default function MapPage() {
         </div>
       </section>
 
+      <Announcements />
       <DailyQuestion />
 
       <section className="panel gamification-panel">
@@ -119,7 +121,7 @@ export default function MapPage() {
             <p className="muted">Проходите тесты, чтобы открыть первые достижения.</p>
           )}
           <Link to="/progress" className="badge-more">
-            Достижения: {earnedBadges.length} из {gamification.badges.length} →
+            {`Достижения: ${earnedBadges.length} из ${gamification.badges.length} →`}
           </Link>
         </div>
       </section>

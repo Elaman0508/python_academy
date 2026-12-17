@@ -5,6 +5,7 @@ import { useApp } from '../App'
 import Avatar from '../components/Avatar'
 import { AchievementEmblem, RankEmblem } from '../components/Emblem'
 import type { LeaderboardResponse, LeaderRow } from '../types'
+import { t } from '../i18n'
 
 const medals = ['🥇', '🥈', '🥉']
 
@@ -65,7 +66,7 @@ export default function LeaderboardPage() {
 
   const challenge = user.is_authenticated
     ? async (row: LeaderRow) => {
-        if (!window.confirm(`Вызвать ${row.display_name} на дуэль? 10 вопросов, кто больше ответит верно.`)) return
+        if (!window.confirm(t(`Вызвать ${row.display_name} на дуэль? 10 вопросов, кто больше ответит верно.`))) return
         try {
           const { duel } = await api.createDuel(row.challenge_id)
           navigate(`/duels/${duel.id}`)
