@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
+import Markdown from '../components/Markdown'
 import SubmissionBadge from '../components/SubmissionBadge'
 import type { StageDetail, Submission } from '../types'
 import { dateLocale } from '../i18n'
@@ -76,7 +77,7 @@ export default function LessonPage() {
       <div className="lesson-layout">
         <article className="panel lesson-content">
           <h2>Теория</h2>
-          <div className="prose">{stage.lesson}</div>
+          <Markdown text={stage.lesson} />
 
           {stage.code && (
             <div className="code-block">

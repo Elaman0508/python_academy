@@ -207,7 +207,7 @@ export default function AdminPage() {
             <span className="eyebrow">Качество контента</span>
             <h2>Самые сложные вопросы</h2>
           </div>
-          <span className="muted">по доле верных ответов</span>
+          <span className="muted">меньше 60% верных, от 5 ответов</span>
         </div>
         <div className="table-wrap">
           <table className="data-table">
@@ -235,7 +235,7 @@ export default function AdminPage() {
                 </tr>
               ))}
               {!data.hard_questions.length && (
-                <tr><td colSpan={5} className="muted center">Нет данных по ответам</td></tr>
+                <tr><td colSpan={5} className="muted center">Сложных вопросов нет</td></tr>
               )}
             </tbody>
           </table>

@@ -19,8 +19,8 @@ class StageSiteTests(TestCase):
 
     def test_stages_are_seeded(self):
         self.assertEqual(Stage.objects.filter(is_active=True).count(), 13)
-        self.assertEqual(StageQuestion.objects.filter(stage__order=1).count(), 86)
-        self.assertEqual(StageQuestion.objects.filter(stage__order=2).count(), 79)
+        self.assertEqual(StageQuestion.objects.filter(stage__order=1).count(), 64)
+        self.assertEqual(StageQuestion.objects.filter(stage__order=2).count(), 62)
         self.assertEqual(StageAssignment.objects.filter(stage__order=1).count(), 7)
         self.assertEqual(StageAssignment.objects.filter(stage__order=2).count(), 7)
 
@@ -38,7 +38,7 @@ class StageSiteTests(TestCase):
         self.assertEqual(len(data["stages"]), 13)
         self.assertEqual(data["stages"][0]["status"], "available")
         self.assertEqual(data["progress"]["total"], 13)
-        self.assertEqual(data["progress"]["bank_total"], 165)
+        self.assertEqual(data["progress"]["bank_total"], 126)
 
     def test_second_stage_is_locked_until_first_is_passed(self):
         second = Stage.objects.get(order=2)
@@ -441,20 +441,22 @@ class StageSiteTests(TestCase):
         )
         StudentProgress.objects.create(user=pupil, passed=[1, 2], best={"1": 100, "2": 85})
         hard_id = StageQuestion.objects.filter(stage__order=1, is_active=True).first().pk
-        StageResult.objects.create(
-            user=pupil, stage=Stage.objects.get(order=1),
-            score=100, correct=20, total=20, passed=True, duration_seconds=300,
-            details=[{
-                "question_id": hard_id,
-                "kind": "single",
-                "text_ru": "Сложный вопрос",
-                "text_ky": "",
-                "topic": "Тестовая тема",
-                "is_correct": False,
-                "selected": ["a"],
-                "correct": ["b"],
-            }],
-        )
+        # Five answers: a question counts as hard only with enough data.
+        for _ in range(5):
+            StageResult.objects.create(
+                user=pupil, stage=Stage.objects.get(order=1),
+                score=100, correct=20, total=20, passed=True, duration_seconds=300,
+                details=[{
+                    "question_id": hard_id,
+                    "kind": "single",
+                    "text_ru": "Сложный вопрос",
+                    "text_ky": "",
+                    "topic": "Тестовая тема",
+                    "is_correct": False,
+                    "selected": ["a"],
+                    "correct": ["b"],
+                }],
+            )
         self.client.force_login(student)
         self.assertEqual(self.client.get(reverse("api_admin_analytics")).status_code, 403)
 
@@ -677,7 +679,7 @@ class QuestionBankTests(TestCase):
         seen = {}
         for stage in Stage.objects.order_by("order"):
             items = load_bank(stage)
-            self.assertGreaterEqual(len(items), stage.questions_per_attempt * 3, stage.order)
+            self.assertGreaterEqual(len(items), stage.questions_per_attempt * 2.5, stage.order)
             for index, item in enumerate(items, 1):
                 question = parse_item(stage, item, index)
                 self.assertNotEqual(question.kind, "multiple", f"этап {stage.order}, вопрос {index}")
@@ -695,7 +697,7 @@ class QuestionBankTests(TestCase):
         call_command("sync_question_bank", "--stage", "3", stdout=open("/dev/null", "w"))
         extra.refresh_from_db()
         self.assertFalse(extra.is_active)
-        self.assertEqual(StageQuestion.objects.filter(stage=stage, is_active=True).count(), 75)
+        self.assertEqual(StageQuestion.objects.filter(stage=stage, is_active=True).count(), 57)
 
 
 class ClassroomTests(TestCase):

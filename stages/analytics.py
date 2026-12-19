@@ -9,6 +9,9 @@ from django.utils import timezone
 
 from .models import Profile, Stage, StageQuestion, StageResult, StudentProgress
 
+HARD_MIN_ATTEMPTS = 5
+HARD_MAX_RATE = 60
+
 
 def avatar_url_for(user):
     try:
@@ -186,7 +189,9 @@ def analytics(stages, results, all_rows, now):
         if stat["question_id"] not in active_ids:
             continue
         stat["correct_rate"] = round(stat["correct"] / stat["attempts"] * 100)
-        hard_questions.append(stat)
+        # One unlucky answer does not make a question hard.
+        if stat["attempts"] >= HARD_MIN_ATTEMPTS and stat["correct_rate"] < HARD_MAX_RATE:
+            hard_questions.append(stat)
     hard_questions.sort(key=lambda row: (row["correct_rate"], -row["attempts"]))
     hard_questions = hard_questions[:10]
 

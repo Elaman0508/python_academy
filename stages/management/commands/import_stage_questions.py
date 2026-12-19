@@ -144,5 +144,5 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(
             f"Этап {stage.order}: импортировано вопросов — {len(prepared)}"
         ))
-        if len(prepared) < stage.questions_per_attempt * 3:
-            self.stdout.write("Внимание: вопросов меньше, чем на 3 разные попытки.")
+        if len(prepared) < stage.questions_per_attempt * 2:
+            self.stdout.write("Внимание: вопросов меньше, чем на 2 разные попытки.")
