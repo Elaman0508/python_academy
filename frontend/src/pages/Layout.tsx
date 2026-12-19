@@ -8,6 +8,7 @@ const crumbs: [string, string][] = [
   ['/admin/feedback', 'Обращения'],
   ['/admin/practice', 'Проверка работ'],
   ['/practice', 'Практика'],
+  ['/videos', 'Видеоуроки'],
   ['/certificate', 'Сертификат'],
   ['/admin', 'Аналитика'],
   ['/progress', 'Прогресс'],
@@ -28,6 +29,7 @@ function crumbFor(pathname: string) {
 
 const nav = [
   { to: '/', label: 'Карта этапов', hint: 'Главная' },
+  { to: '/videos', label: 'Видеоуроки', hint: 'Смотреть уроки' },
   { to: '/progress', label: 'Мой прогресс', hint: 'Статистика' },
   { to: '/practice', label: 'Практика', hint: 'Задания с проверкой' },
   { to: '/leaderboard', label: 'Рейтинг', hint: 'Лучшие ученики' },

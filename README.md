@@ -190,6 +190,7 @@ cp ~/python-academy/db.sqlite3 ~/backups/db-$(date +%F).sqlite3
 /students/<id>             публичный профиль: ранг, достижения, этапы, дуэли
 /duels                     дуэли: ваш ход, ожидание, история
 /duels/<id>                игра дуэли и разбор ответов
+/videos                    видеоуроки с YouTube (учитель добавляет по ссылке)
 /practice                  практические задания по этапам и их статус
 /practice/<id>             условие, отправка решения, оценка и комментарий учителя
 /certificate               сертификат после всех 13 этапов (печать → PDF)
@@ -270,6 +271,8 @@ GET  /api/admin/practice/?status= учитель: очередь работ (sub
 POST /api/admin/practice/<id>/    учитель: {status: accepted, grade 3–5 | returned, teacher_comment}
 GET  /api/announcements/          объявления (POST {text} — учитель)
 POST /api/announcements/<id>/hide/ учитель: убрать объявление
+GET  /api/videos/                 видеоуроки, нужен вход (POST {title, url} — учитель)
+POST /api/videos/<id>/hide/       учитель: убрать видео
 GET  /api/certificate/            данные сертификата или сколько этапов осталось
 GET  /api/exam-tickets/           15 экзаменационных билетов
 POST /api/auth/password/          смена своего пароля

@@ -1,5 +1,6 @@
 """Practice tasks graded by the teacher, announcements and the course certificate."""
 
+import re
 from datetime import timedelta
 
 from django.db.models import Min
@@ -12,7 +13,7 @@ from .analytics import avatar_url_for
 from .api import auth_required, json_body, local, staff_required
 from .gamification import XP_PRACTICE, summarize_user
 from .i18n import get_stage_lang
-from .models import Announcement, PracticeSubmission, Stage, StageAssignment, StageResult
+from .models import Announcement, PracticeSubmission, Stage, StageAssignment, StageResult, VideoLesson
 from .utils import get_progress, is_unlocked
 
 CODE_MAX_LENGTH = 10000
@@ -247,6 +248,51 @@ def announcements(request):
 @staff_required
 def announcement_hide(request, announcement_id):
     item = get_object_or_404(Announcement, pk=announcement_id)
+    item.is_active = False
+    item.save(update_fields=["is_active"])
+    return JsonResponse({"ok": True})
+
+
+# --------------------------------------------------------------------- videos
+
+YOUTUBE_RE = re.compile(
+    r"^(?:https?://)?(?:(?:www\.|m\.)?youtube\.com/"
+    r"(?:watch\?(?:[^#]*&)?v=|embed/|shorts/|live/)|youtu\.be/)"
+    r"([\w-]{11})(?![\w-])",
+    re.ASCII,
+)
+
+
+def serialize_video(item):
+    return {"id": item.pk, "title": item.title, "youtube_id": item.youtube_id}
+
+
+@require_http_methods(["GET", "POST"])
+@auth_required
+def videos(request):
+    """Signed-in students watch; the teacher adds a video by its YouTube link."""
+    if request.method == "POST":
+        if not request.user.is_staff:
+            return JsonResponse({"error": "Только для учителя"}, status=403)
+        body = json_body(request) or {}
+        title = str(body.get("title", "")).strip()
+        match = YOUTUBE_RE.match(str(body.get("url", "")).strip())
+        if not title or len(title) > 160:
+            return JsonResponse({"error": "Напишите название урока (до 160 символов)"}, status=400)
+        if not match:
+            return JsonResponse({"error": "Это не похоже на ссылку YouTube"}, status=400)
+        if VideoLesson.objects.filter(youtube_id=match[1], is_active=True).exists():
+            return JsonResponse({"error": "Это видео уже добавлено"}, status=409)
+        item = VideoLesson.objects.create(title=title, youtube_id=match[1])
+        return JsonResponse({"item": serialize_video(item)}, status=201)
+    items = VideoLesson.objects.filter(is_active=True)
+    return JsonResponse({"items": [serialize_video(item) for item in items]})
+
+
+@require_http_methods(["POST"])
+@staff_required
+def video_hide(request, video_id):
+    item = get_object_or_404(VideoLesson, pk=video_id)
     item.is_active = False
     item.save(update_fields=["is_active"])
     return JsonResponse({"ok": True})

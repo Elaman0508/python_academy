@@ -770,3 +770,22 @@ class ClassroomTests(TestCase):
         self.assertTrue(data["eligible"])
         self.assertEqual(data["name"], "Аза")
         self.assertEqual(data["average"], 90)
+
+    def test_videos_teacher_adds_students_watch(self):
+        self.assertEqual(self.client.get(reverse("api_videos")).status_code, 401)
+        body = {"title": "Django, часть 1", "url": "https://youtu.be/G-m4E9DcK74?si=abc"}
+        self.client.force_login(self.pupil)
+        self.assertEqual(self.post("api_videos", body=body).status_code, 403)
+        self.client.force_login(self.teacher)
+        item = self.post("api_videos", body=body).json()["item"]
+        self.assertEqual(item["youtube_id"], "G-m4E9DcK74")
+        same = {"title": "Ещё раз", "url": "https://www.youtube.com/watch?list=x&v=G-m4E9DcK74"}
+        self.assertEqual(self.post("api_videos", body=same).status_code, 409)
+        for url in ("https://evil.com/watch?v=G-m4E9DcK74", "https://youtu.be/short", ""):
+            self.assertEqual(self.post("api_videos", body={"title": "x", "url": url}).status_code, 400)
+        self.client.force_login(self.pupil)
+        self.assertEqual(len(self.client.get(reverse("api_videos")).json()["items"]), 1)
+        self.assertEqual(self.post("api_video_hide", [item["id"]]).status_code, 403)
+        self.client.force_login(self.teacher)
+        self.post("api_video_hide", [item["id"]])
+        self.assertEqual(self.client.get(reverse("api_videos")).json()["items"], [])

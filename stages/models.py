@@ -415,3 +415,20 @@ class Announcement(models.Model):
 
     def __str__(self):
         return self.text[:60]
+
+
+class VideoLesson(models.Model):
+    """A YouTube video (public or unlisted) students watch on the site."""
+
+    title = models.CharField("Название", max_length=160)
+    youtube_id = models.CharField("ID видео на YouTube", max_length=11)
+    is_active = models.BooleanField("Показывать", default=True)
+    created_at = models.DateTimeField("Добавлено", auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "pk"]
+        verbose_name = "Видеоурок"
+        verbose_name_plural = "Видеоуроки"
+
+    def __str__(self):
+        return self.title

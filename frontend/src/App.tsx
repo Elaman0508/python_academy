@@ -8,6 +8,7 @@ import DuelPage from './pages/DuelPage'
 import DuelsPage from './pages/DuelsPage'
 import AdminPracticePage from './pages/AdminPracticePage'
 import CertificatePage from './pages/CertificatePage'
+import VideosPage from './pages/VideosPage'
 import PracticePage from './pages/PracticePage'
 import PracticeTaskPage from './pages/PracticeTaskPage'
 import StudentProfilePage from './pages/StudentProfilePage'
@@ -157,6 +158,7 @@ export default function App() {
           <Route path="support" element={<SupportPage />} />
           <Route path="leaderboard" element={<LeaderboardPage />} />
           <Route path="students/:id" element={<StudentProfilePage />} />
+          <Route path="videos" element={<VideosPage />} />
           <Route path="practice" element={<PracticePage />} />
           <Route path="practice/:id" element={<PracticeTaskPage />} />
           <Route path="certificate" element={<CertificatePage />} />

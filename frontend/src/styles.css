@@ -1228,3 +1228,16 @@ a.ticket:hover { border-color: var(--violet); }
   .certificate-stats { gap: 14px; }
   .announcement-form { grid-template-columns: 1fr; }
 }
+
+/* Video lessons */
+.video-layout { align-items: start; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) 280px; }
+.video-frame { aspect-ratio: 16 / 9; background: #000; border: 0; border-radius: 12px; display: block; width: 100%; }
+.video-main h2 { margin: 14px 0 0; overflow-wrap: anywhere; }
+.video-list { display: grid; gap: 8px; }
+.video-row { align-items: center; border: 1px solid var(--border); border-radius: 12px; display: flex; gap: 8px; padding: 10px 12px; }
+.video-row.active { border-color: var(--violet); }
+.video-pick { background: none; border: 0; color: var(--text); cursor: pointer; display: grid; flex: 1; font: inherit; gap: 4px; min-width: 0; overflow-wrap: anywhere; padding: 0; text-align: left; }
+.video-pick strong { font-size: 13px; }
+.video-form { margin-top: 16px; }
+.video-form .primary-button { margin-top: 12px; }
+@media (max-width: 1100px) { .video-layout { grid-template-columns: minmax(0, 1fr); } }

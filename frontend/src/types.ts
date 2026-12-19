@@ -468,6 +468,12 @@ export interface AdminPracticeResponse {
   status: string
 }
 
+export interface VideoLesson {
+  id: number
+  title: string
+  youtube_id: string
+}
+
 export interface Announcement {
   id: number
   text: string
