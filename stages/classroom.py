@@ -49,6 +49,7 @@ def serialize_task(task, lang, submission=None, staff=False):
         "title": local(task, "title", lang),
         "description": local(task, "description", lang),
         "is_project": task.order >= PROJECT_FROM_ORDER,
+        "checks": task.checks or {},
         "submission": serialize_submission(submission),
     }
     if staff:

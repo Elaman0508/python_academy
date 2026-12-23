@@ -7,6 +7,7 @@ from django.core.management.base import BaseCommand, CommandError
 from stages.models import Stage, StageAssignment
 
 DATA_FILE = Path(settings.BASE_DIR) / "stages" / "data" / "stages.json"
+CHECKS_FILE = DATA_FILE.with_name("checks.json")
 
 
 class Command(BaseCommand):
@@ -27,6 +28,7 @@ class Command(BaseCommand):
             Stage.objects.all().delete()
             self.stdout.write(f"Удалено этапов со всеми заданиями и вопросами: {removed}")
 
+        checks = json.loads(CHECKS_FILE.read_text(encoding="utf-8")) if CHECKS_FILE.exists() else {}
         created = 0
         for item in data["stages"]:
             assignments = item.pop("assignments", [])
@@ -50,6 +52,7 @@ class Command(BaseCommand):
             )
             created += int(was_created)
             for assignment in assignments:
+                assignment = {**assignment, "checks": checks.get(f"{item['order']}.{assignment['order']}", {})}
                 StageAssignment.objects.update_or_create(
                     stage=stage,
                     order=assignment["order"],

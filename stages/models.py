@@ -60,6 +60,10 @@ class StageAssignment(models.Model):
     hint_ky = models.TextField("Подсказка (KY)", blank=True)
     answer_ru = models.TextField("Ответ (RU)", blank=True)
     answer_ky = models.TextField("Ответ (KY)", blank=True)
+    checks = models.JSONField(
+        "Автопроверка", default=dict, blank=True,
+        help_text="Примеры ввода и вывода, см. frontend/src/autocheck/harness.py",
+    )
     order = models.PositiveIntegerField("Порядок", default=0)
 
     class Meta:

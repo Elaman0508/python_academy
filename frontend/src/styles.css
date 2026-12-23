@@ -1258,3 +1258,20 @@ a.ticket:hover { border-color: var(--violet); }
 @media (max-width: 1100px) { .video-layout { grid-template-columns: minmax(0, 1fr); } }
 
 .code-output code { white-space: pre-wrap; }
+
+.autocheck { border: 1px solid var(--border); border-radius: 12px; display: grid; gap: 10px; margin: 14px 0; padding: 12px 14px; }
+.autocheck.ok { background: rgba(69, 224, 176, 0.06); border-color: rgba(69, 224, 176, 0.3); }
+.autocheck.bad { background: rgba(255, 122, 144, 0.06); border-color: rgba(255, 122, 144, 0.28); }
+.autocheck.manual { background: rgba(255, 255, 255, 0.03); }
+.autocheck-title { font-size: 13px; }
+.autocheck.ok .autocheck-title { color: var(--teal); }
+.autocheck.bad .autocheck-title { color: #ffa4b5; }
+.autocheck-case { border-top: 1px solid var(--border); display: grid; gap: 6px; padding-top: 10px; }
+.autocheck-case-head { display: flex; flex-wrap: wrap; font-size: 12px; gap: 6px 14px; }
+.autocheck-case.ok .autocheck-case-head > span:first-child { color: var(--teal); }
+.autocheck-case.bad .autocheck-case-head > span:first-child { color: #ffa4b5; }
+.autocheck pre { background: #080c19; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; margin: 4px 0 0; max-height: 220px; overflow: auto; padding: 8px 10px; white-space: pre-wrap; }
+.autocheck code { background: rgba(255, 255, 255, 0.06); border-radius: 5px; font-size: 12px; padding: 1px 5px; }
+.autocheck-problems { color: #d9deec; font-size: 12px; margin: 0; padding-left: 18px; }
+.autocheck-problems li { margin-bottom: 4px; }
+.autocheck-confirm { align-items: center; background: rgba(245, 200, 107, 0.08); border: 1px solid rgba(245, 200, 107, 0.3); border-radius: 10px; color: var(--amber); display: flex; flex-wrap: wrap; font-size: 12px; gap: 10px; justify-content: space-between; margin-top: 12px; padding: 10px 12px; }

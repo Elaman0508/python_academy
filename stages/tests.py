@@ -1,5 +1,6 @@
 import json
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
@@ -698,6 +699,35 @@ class QuestionBankTests(TestCase):
         extra.refresh_from_db()
         self.assertFalse(extra.is_active)
         self.assertEqual(StageQuestion.objects.filter(stage=stage, is_active=True).count(), 57)
+
+
+class AutoCheckTests(TestCase):
+    """Every practice task's examples must accept its reference answer."""
+
+    def test_reference_answers_pass_their_checks(self):
+        import importlib.util
+
+        path = settings.BASE_DIR / "frontend" / "src" / "autocheck" / "harness.py"
+        spec = importlib.util.spec_from_file_location("harness", path)
+        harness = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(harness)
+        call_command("seed_stages", "--reset", verbosity=0)
+        tasks = StageAssignment.objects.select_related("stage")
+        self.assertEqual(tasks.count(), 91)
+        for task in tasks:
+            label = f"{task.stage.order}.{task.order}"
+            self.assertTrue(task.checks, label)
+            for lang in ("ru", "ky"):
+                code = getattr(task, f"answer_{lang}")
+                if lang == "ky" and "..." in code:
+                    continue  # shortened Kyrgyz answers are not full programs
+                result = harness.check(code, task.checks, lang)
+                self.assertIsNot(result["passed"], False, f"{label} {lang}: {result}")
+        wrong = harness.check("print(1 / 0)", {"cases": [{"output": ["20"]}]})
+        self.assertFalse(wrong["passed"])
+        self.assertEqual(wrong["cases"][0]["problems"][0]["kind"], "error")
+        greedy = harness.check("input()\ninput()", {"cases": [{"input": ["1"]}]})
+        self.assertEqual(greedy["cases"][0]["problems"], [{"kind": "input"}])
 
 
 class ClassroomTests(TestCase):

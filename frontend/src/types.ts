@@ -439,6 +439,7 @@ export interface PracticeTask {
   title: string
   description: string
   is_project: boolean
+  checks: TaskChecks
   submission: Submission | null
   hint?: string
   answer?: string
@@ -493,4 +494,22 @@ export interface CertificateResponse {
   practice?: number
   rank?: string
   xp?: number
+}
+
+export interface TaskChecks {
+  manual?: boolean
+  code?: string[]
+  cases?: Record<string, unknown>[]
+}
+
+export interface CheckProblem {
+  kind: 'input' | 'error' | 'output' | 'missing' | 'absent' | 'lines' | 'file_missing' | 'file_text' | 'code' | 'timeout' | 'load'
+  detail?: string
+}
+
+export interface CheckResult {
+  manual: boolean
+  passed: boolean | null
+  cases: { input: string[]; output: string; ok: boolean; problems: CheckProblem[] }[]
+  problems: CheckProblem[]
 }

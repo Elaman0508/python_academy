@@ -2,8 +2,10 @@ import { useEffect, useState, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { useApp } from '../App'
+import AutoCheckReport from '../components/AutoCheck'
 import SubmissionBadge from '../components/SubmissionBadge'
-import type { PracticeTaskResponse } from '../types'
+import { checkCode } from '../autocheck/runner'
+import type { CheckResult, PracticeTaskResponse } from '../types'
 
 export default function PracticeTaskPage() {
   const { id = '' } = useParams()
@@ -15,6 +17,9 @@ export default function PracticeTaskPage() {
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
   const [sent, setSent] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const [check, setCheck] = useState<{ code: string; result: CheckResult } | null>(null)
+  const [confirm, setConfirm] = useState(false)
 
   useEffect(() => {
     api.practiceTask(Number(id))
@@ -33,8 +38,27 @@ export default function PracticeTaskPage() {
   const submission = task.submission
   const locked = submission?.status === 'accepted'
 
+  const manual = Boolean(task.checks?.manual)
+  const runCheck = async () => {
+    setChecking(true)
+    setConfirm(false)
+    const result = await checkCode(code, task.checks ?? {}, lang)
+    setCheck({ code, result })
+    setChecking(false)
+    return result
+  }
+
+  // Before sending, run the examples; on failure the student can still send.
+  const trySend = async () => {
+    if (manual) return send()
+    const result = check?.code === code ? check.result : await runCheck()
+    if (result.passed) return send()
+    setConfirm(true)
+  }
+
   const send = async () => {
     setSending(true)
+    setConfirm(false)
     setError('')
     setSent(false)
     try {
@@ -117,11 +141,30 @@ export default function PracticeTaskPage() {
                 maxLength={500}
               />
               <div className="hero-actions">
-                <button className="primary-button" onClick={send} disabled={sending || !code.trim()}>
+                {!manual && (
+                  <button className="ghost-button" onClick={runCheck} disabled={checking || sending || !code.trim()}>
+                    {checking ? 'Проверяем…' : 'Проверить код'}
+                  </button>
+                )}
+                <button className="primary-button" onClick={trySend} disabled={sending || checking || !code.trim()}>
                   {sending ? 'Отправляем…' : submission ? 'Отправить снова' : 'Отправить на проверку'}
                 </button>
               </div>
+              {checking && !check && <p className="muted small">Первый запуск загружает Python в браузер, это займёт до 10 секунд.</p>}
+              {manual && <p className="muted small">Это задание проверяет только учитель: автопроверки нет.</p>}
             </>
+          )}
+          {check && !locked && (
+            <>
+              {check.code !== code && <p className="muted small">Код изменился после проверки. Нажмите «Проверить код» ещё раз.</p>}
+              <AutoCheckReport result={check.result} />
+            </>
+          )}
+          {confirm && (
+            <div className="autocheck-confirm">
+              <span>Автопроверка нашла ошибки. Исправьте код или всё равно отправьте учителю.</span>
+              <button className="ghost-button small" onClick={send} disabled={sending}>Всё равно отправить</button>
+            </div>
           )}
           {sent && <div className="success-note">Отправлено! Учитель проверит и поставит оценку.</div>}
           {error && <div className="inline-error">{error}</div>}

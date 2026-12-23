@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import AutoCheckReport from '../components/AutoCheck'
+import { checkCode } from '../autocheck/runner'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useApp } from '../App'
 import Avatar from '../components/Avatar'
 import SubmissionBadge from '../components/SubmissionBadge'
-import type { AdminPracticeItem, AdminPracticeResponse } from '../types'
+import type { AdminPracticeItem, AdminPracticeResponse, CheckResult } from '../types'
 import { dateLocale } from '../i18n'
 
 const tabs = [
@@ -19,6 +21,15 @@ function ReviewCard({ item, onDone }: { item: AdminPracticeItem; onDone: () => v
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [showAnswer, setShowAnswer] = useState(false)
+  const { lang } = useApp()
+  const [check, setCheck] = useState<CheckResult | null>(null)
+
+  // The check runs in the teacher's own browser, so its result can be trusted.
+  useEffect(() => {
+    let alive = true
+    if (item.code) checkCode(item.code, item.task.checks ?? {}, lang).then((result) => { if (alive) setCheck(result) })
+    return () => { alive = false }
+  }, [item.code, item.task.checks, lang])
 
   const save = async (status: 'accepted' | 'returned') => {
     setBusy(true)
@@ -45,6 +56,7 @@ function ReviewCard({ item, onDone }: { item: AdminPracticeItem; onDone: () => v
       <h3>Этап {item.stage.order} · {item.task.title}</h3>
       <p className="muted">{item.task.description}</p>
       <pre className="question-code">{item.code}</pre>
+      {check ? <AutoCheckReport result={check} compact /> : <p className="muted small">Автопроверка выполняется…</p>}
       {item.note && <p className="student-note">Ученик: «{item.note}»</p>}
       {item.task.answer && (
         <button className="ghost-button small" onClick={() => setShowAnswer((v) => !v)}>
