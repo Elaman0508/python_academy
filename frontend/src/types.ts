@@ -28,6 +28,9 @@ export interface Gamification {
   xp_to_next: number
   level_progress: number
   streak: number
+  best_streak?: number
+  active_today?: boolean
+  week?: { date: string; active: boolean }[]
   rank: Rank
   next_rank?: string
   badges: Badge[]
@@ -44,6 +47,8 @@ export interface User {
   email: string
   is_staff: boolean
   is_authenticated: boolean
+  has_password?: boolean
+  telegram?: { linked: boolean; username: string; notify: boolean }
 }
 
 export interface Bootstrap {
@@ -58,6 +63,7 @@ export interface Bootstrap {
   feedback_new: number
   duels_my_turn: number
   practice: { pending: number; returned: number }
+  telegram_bot?: string
 }
 
 export interface StageSummary {
@@ -431,6 +437,7 @@ export interface Submission {
   graded_at: string | null
   xp: number
   code?: string
+  hint_used?: boolean
 }
 
 export interface PracticeTask {
@@ -441,6 +448,9 @@ export interface PracticeTask {
   is_project: boolean
   checks: TaskChecks
   submission: Submission | null
+  has_hint?: boolean
+  hint_used?: boolean
+  max_grade?: number
   hint?: string
   answer?: string
 }
@@ -465,6 +475,45 @@ export interface AdminPracticeItem extends Submission {
 
 export interface AdminPracticeResponse {
   items: AdminPracticeItem[]
+  counts: { submitted: number; accepted: number; returned: number }
+  status: string
+  projects_pending?: number
+}
+
+export interface ProjectAuthor {
+  id: number
+  display_name: string
+  username: string
+  avatar_url: string | null
+}
+
+export interface FinalProject {
+  id: number
+  title: string
+  description: string
+  code: string
+  sample_input: string
+  author: ProjectAuthor
+  likes: number
+  liked: boolean
+  graded_at: string | null
+  status?: 'submitted' | 'accepted' | 'returned'
+  status_label?: string
+  grade?: number | null
+  teacher_comment?: string
+  attempts?: number
+  submitted_at?: string
+  xp?: number
+}
+
+export interface MyProjectResponse {
+  unlocked: boolean
+  project: FinalProject | null
+  xp: Record<string, number>
+}
+
+export interface AdminProjectsResponse {
+  items: FinalProject[]
   counts: { submitted: number; accepted: number; returned: number }
   status: string
 }

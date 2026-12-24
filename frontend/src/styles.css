@@ -1275,3 +1275,64 @@ a.ticket:hover { border-color: var(--violet); }
 .autocheck-problems { color: #d9deec; font-size: 12px; margin: 0; padding-left: 18px; }
 .autocheck-problems li { margin-bottom: 4px; }
 .autocheck-confirm { align-items: center; background: rgba(245, 200, 107, 0.08); border: 1px solid rgba(245, 200, 107, 0.3); border-radius: 10px; color: var(--amber); display: flex; flex-wrap: wrap; font-size: 12px; gap: 10px; justify-content: space-between; margin-top: 12px; padding: 10px 12px; }
+
+/* ---------- Streak */
+.streak-card { align-items: center; display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 18px; }
+.streak-card.lit { background: linear-gradient(120deg, rgba(255, 140, 60, 0.16), var(--panel) 60%); border-color: rgba(255, 150, 70, 0.35); }
+.streak-card.warn { border-color: rgba(255, 122, 144, 0.45); }
+.streak-flame { font-size: 46px; line-height: 1; filter: drop-shadow(0 0 14px rgba(255, 140, 50, 0.5)); }
+.streak-card:not(.lit) .streak-flame { filter: grayscale(1); opacity: 0.6; }
+.streak-main { flex: 1 1 220px; min-width: 0; }
+.streak-main strong { display: block; font-size: 22px; letter-spacing: -0.02em; margin: 4px 0; }
+.streak-status { color: var(--amber); font-size: 12px; margin: 8px 0 0; }
+.streak-card.warn .streak-status { color: var(--rose); }
+.streak-week { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.streak-week li { align-items: center; display: flex; flex-direction: column; gap: 4px; }
+.streak-week i { align-items: center; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); border-radius: 10px; display: flex; font-size: 15px; font-style: normal; height: 32px; justify-content: center; width: 32px; }
+.streak-week li.on i { background: rgba(255, 140, 60, 0.18); border-color: rgba(255, 150, 70, 0.45); }
+.streak-week small { color: var(--muted); font-size: 9px; text-transform: capitalize; }
+
+/* ---------- Hints */
+.hint-button { background: rgba(245, 200, 107, 0.1); border: 1px dashed rgba(245, 200, 107, 0.4); border-radius: 12px; color: var(--amber); cursor: pointer; font: inherit; font-size: 13px; margin-top: 14px; padding: 9px 14px; }
+.hint-button:hover { background: rgba(245, 200, 107, 0.18); }
+.hint-box { background: rgba(245, 200, 107, 0.08); border: 1px solid rgba(245, 200, 107, 0.3); border-radius: 12px; margin-top: 14px; padding: 12px 14px; }
+.hint-box strong { color: var(--amber); }
+.hint-box p { margin: 6px 0; }
+.hint-box.ask { display: flex; flex-direction: column; gap: 10px; }
+.hint-flag { color: var(--amber); font-size: 12px; margin: 8px 0; }
+.grade-button:disabled { cursor: not-allowed; opacity: 0.3; }
+
+/* ---------- Final project and gallery */
+.project-xp { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.project-ideas { columns: 2; margin: 6px 0 0; padding-left: 18px; }
+.project-ideas li { break-inside: avoid; margin-bottom: 4px; }
+.project-page label { display: block; margin-bottom: 14px; }
+.project-page label input, .project-page label textarea:not(.code-editor) { margin-top: 6px; width: 100%; }
+.project-status { align-items: center; display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.project-page .teacher-note { margin-bottom: 14px; padding: 10px 14px; }
+.gallery-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.gallery-grid > * { min-width: 0; }
+.gallery-card h3 { margin: 12px 0 6px; }
+.gallery-author { align-items: center; display: flex; gap: 10px; }
+.gallery-actions { align-items: center; display: flex; gap: 10px; margin: 12px 0; }
+.like-button { background: rgba(255, 255, 255, 0.05); border: 1px solid var(--border); border-radius: 999px; color: var(--text); cursor: pointer; font: inherit; padding: 6px 12px; }
+.like-button.liked { background: rgba(255, 122, 144, 0.14); border-color: rgba(255, 122, 144, 0.4); }
+.like-button:disabled { cursor: default; opacity: 0.7; }
+.run-python { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 14px; }
+.run-python .run-input { color: var(--muted); font-size: 12px; }
+.run-python textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 6px; width: 100%; }
+.run-python > button { align-self: flex-start; }
+.run-output { background: #050812; border: 1px solid var(--border); border-radius: 10px; color: var(--teal); margin: 0; max-height: 320px; overflow: auto; padding: 12px; white-space: pre-wrap; word-break: break-word; }
+@media (max-width: 640px) { .project-ideas { columns: 1; } }
+
+/* ---------- Telegram */
+.telegram-block { align-items: center; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; margin-top: 18px; padding-top: 16px; text-align: center; }
+.telegram-login { min-height: 40px; }
+.telegram-card .check-row { align-items: center; display: flex; gap: 8px; margin: 12px 0; }
+.telegram-card .check-row input { width: auto; }
+.tab-button.small { font-size: 12px; padding: 6px 10px; }
+.project-page label input, .project-page label textarea:not(.code-editor), .run-python textarea { background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 12px; outline: none; padding: 10px 12px; }
+.project-page label input:focus, .project-page label textarea:focus, .run-python textarea:focus { border-color: var(--violet); }
+.project-page label { color: #b8c0d4; font-size: 12px; }
+.project-page .code-editor { margin-top: 6px; }
+.gallery-grid { align-items: start; }

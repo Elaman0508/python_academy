@@ -4,6 +4,7 @@ from pathlib import Path
 from datetime import datetime, timedelta
 from functools import wraps
 
+from django.conf import settings
 from django.db.models import Count
 import secrets
 
@@ -33,6 +34,7 @@ from .analytics import (
 from .gamification import leaderboard, summarize_user, xp_for_attempt
 from .grading import complete_attempt, grade_attempt
 from .i18n import get_stage_lang
+from . import telegram
 from .models import (
     FEEDBACK_CATEGORIES,
     FEEDBACK_STATUSES,
@@ -99,6 +101,8 @@ def user_payload(user):
             "email": "",
             "is_staff": False,
             "is_authenticated": False,
+            "has_password": False,
+            "telegram": {"linked": False, "username": "", "notify": False},
         }
     return {
         "id": user.pk,
@@ -111,6 +115,8 @@ def user_payload(user):
         "email": user.email,
         "is_staff": user.is_staff,
         "is_authenticated": True,
+        "has_password": user.has_usable_password(),
+        "telegram": telegram.telegram_payload(user),
     }
 
 
@@ -186,6 +192,7 @@ def bootstrap(request):
         ),
         "duels_my_turn": duels_my_turn(request.user),
         "practice": practice_counts(request.user),
+        "telegram_bot": settings.TELEGRAM_BOT_USERNAME if telegram.enabled() else "",
     })
 
 
@@ -256,6 +263,9 @@ def set_lang(request):
         return JsonResponse({"error": "Unsupported language"}, status=400)
     request.session["lang"] = lang
     request.session.modified = True
+    if request.user.is_authenticated:
+        # Telegram messages are written in the language the student last picked.
+        Profile.objects.update_or_create(user=request.user, defaults={"lang": lang})
     return JsonResponse({"lang": lang})
 
 
@@ -739,6 +749,8 @@ def feedback(request):
         message=message,
         page=str(data.get("page", "")).strip()[:300],
     )
+    student = request.user.get_full_name() or request.user.username if request.user.is_authenticated else "гость"
+    telegram.notify_staff("new_feedback", student=student, comment=message, path="/admin/feedback", inline_comment=True)
     return JsonResponse({"item": serialize_feedback(item)}, status=201)
 
 
@@ -764,6 +776,7 @@ def admin_feedback(request):
 def admin_feedback_update(request, feedback_id):
     item = get_object_or_404(Feedback, pk=feedback_id)
     data = json_body(request) or {}
+    old_reply = item.reply
     if "reply" in data:
         item.reply = str(data.get("reply") or "").strip()[:FEEDBACK_MAX_LENGTH]
     status = data.get("status")
@@ -774,6 +787,8 @@ def admin_feedback_update(request, feedback_id):
     elif item.reply and item.status == "new":
         item.status = "answered"
     item.save()
+    if item.user and item.reply and item.reply != old_reply:
+        telegram.send(item.user, "feedback_reply", comment=item.reply, path="/support", inline_comment=True)
     return JsonResponse({"item": serialize_feedback(item, for_staff=True)})
 
 
@@ -825,7 +840,8 @@ def change_password(request):
     data = json_body(request) or {}
     old_password = str(data.get("old_password", ""))
     new_password = str(data.get("new_password", ""))
-    if not request.user.check_password(old_password):
+    # An account made through Telegram has no password yet: it may set one.
+    if request.user.has_usable_password() and not request.user.check_password(old_password):
         return JsonResponse({"error": "Текущий пароль введён неверно"}, status=400)
     try:
         validate_password(new_password, user=request.user)

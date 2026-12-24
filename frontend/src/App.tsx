@@ -9,6 +9,8 @@ import DuelsPage from './pages/DuelsPage'
 import AdminPracticePage from './pages/AdminPracticePage'
 import CertificatePage from './pages/CertificatePage'
 import VideosPage from './pages/VideosPage'
+import GalleryPage from './pages/GalleryPage'
+import ProjectPage from './pages/ProjectPage'
 import PracticePage from './pages/PracticePage'
 import PracticeTaskPage from './pages/PracticeTaskPage'
 import StudentProfilePage from './pages/StudentProfilePage'
@@ -35,10 +37,12 @@ interface AppContextValue {
   feedbackNew: number
   duelsMyTurn: number
   practiceCounts: { pending: number; returned: number }
+  telegramBot: string
   loading: boolean
   refresh: () => Promise<void>
   login: (username: string, password: string) => Promise<User>
   register: (body: { username: string; password: string; first_name: string; last_name: string }) => Promise<User>
+  telegramLogin: (data: Record<string, unknown>) => Promise<{ user: User; created: boolean }>
   logout: () => Promise<void>
   changeLang: (lang: Lang) => Promise<void>
 }
@@ -105,6 +109,12 @@ export default function App() {
     return result.user
   }, [])
 
+  const telegramLogin = useCallback(async (data: Record<string, unknown>) => {
+    const result = await api.telegramAuth(data)
+    setBoot(await api.bootstrap())
+    return result
+  }, [])
+
   const logout = useCallback(async () => {
     await api.logout()
     await refresh()
@@ -127,13 +137,15 @@ export default function App() {
     feedbackNew: boot?.feedback_new ?? 0,
     duelsMyTurn: boot?.duels_my_turn ?? 0,
     practiceCounts: boot?.practice ?? { pending: 0, returned: 0 },
+    telegramBot: boot?.telegram_bot ?? '',
     loading,
     refresh,
     login,
     register,
+    telegramLogin,
     logout,
     changeLang,
-  }), [boot, loading, refresh, login, register, logout, changeLang])
+  }), [boot, loading, refresh, login, register, telegramLogin, logout, changeLang])
 
   if (loading) {
     return (
@@ -162,6 +174,8 @@ export default function App() {
           <Route path="practice" element={<PracticePage />} />
           <Route path="practice/:id" element={<PracticeTaskPage />} />
           <Route path="certificate" element={<CertificatePage />} />
+          <Route path="project" element={<ProjectPage />} />
+          <Route path="gallery" element={<GalleryPage />} />
           <Route
             path="admin/practice"
             element={value.user.is_staff ? <AdminPracticePage /> : <Navigate to="/login" replace />}

@@ -255,6 +255,10 @@ class Profile(models.Model):
     avatar = models.BinaryField("Фото", null=True, blank=True)
     avatar_type = models.CharField("Тип фото", max_length=20, blank=True)
     avatar_key = models.CharField("Ключ фото", max_length=32, blank=True, db_index=True)
+    lang = models.CharField("Язык уведомлений", max_length=2, default="ru")
+    telegram_id = models.BigIntegerField("Telegram ID", null=True, blank=True, unique=True)
+    telegram_username = models.CharField("Telegram", max_length=64, blank=True)
+    telegram_notify = models.BooleanField("Уведомления в Telegram", default=True)
     updated_at = models.DateTimeField("Обновлено", auto_now=True)
 
     class Meta:
@@ -436,3 +440,65 @@ class VideoLesson(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class PracticeHint(models.Model):
+    """A student opened the hint of a task: the best grade for it becomes 4."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="practice_hints", verbose_name="Ученик"
+    )
+    assignment = models.ForeignKey(
+        StageAssignment, on_delete=models.CASCADE, related_name="hints_used", verbose_name="Задание"
+    )
+    created_at = models.DateTimeField("Открыта", auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "assignment"], name="one_hint_per_task"),
+        ]
+        verbose_name = "Открытая подсказка"
+        verbose_name_plural = "Открытые подсказки"
+
+    def __str__(self):
+        return f"{self.user} — {self.assignment}"
+
+
+class FinalProject(models.Model):
+    """The student's own program at the end of the course, shown in the gallery once accepted."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="final_project", verbose_name="Ученик"
+    )
+    title = models.CharField("Название", max_length=100)
+    description = models.TextField("Описание", max_length=1000)
+    code = models.TextField("Код")
+    sample_input = models.TextField("Пример ввода", blank=True)
+    status = models.CharField("Статус", max_length=20, choices=SUBMISSION_STATUSES, default="submitted")
+    grade = models.PositiveSmallIntegerField("Оценка", null=True, blank=True)
+    teacher_comment = models.TextField("Комментарий учителя", blank=True)
+    attempts = models.PositiveSmallIntegerField("Отправок", default=1)
+    created_at = models.DateTimeField("Первая отправка", auto_now_add=True)
+    submitted_at = models.DateTimeField("Последняя отправка", default=timezone.now)
+    graded_at = models.DateTimeField("Проверено", null=True, blank=True)
+
+    class Meta:
+        ordering = ["-graded_at", "-submitted_at"]
+        verbose_name = "Итоговый проект"
+        verbose_name_plural = "Итоговые проекты"
+
+    def __str__(self):
+        return f"{self.title} ({self.user})"
+
+
+class ProjectLike(models.Model):
+    project = models.ForeignKey(FinalProject, on_delete=models.CASCADE, related_name="likes", verbose_name="Проект")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, verbose_name="Кто")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["project", "user"], name="one_like_per_project"),
+        ]
+        verbose_name = "Лайк проекта"
+        verbose_name_plural = "Лайки проектов"

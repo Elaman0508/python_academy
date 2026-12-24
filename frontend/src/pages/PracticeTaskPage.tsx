@@ -20,6 +20,8 @@ export default function PracticeTaskPage() {
   const [checking, setChecking] = useState(false)
   const [check, setCheck] = useState<{ code: string; result: CheckResult } | null>(null)
   const [confirm, setConfirm] = useState(false)
+  const [hintAsk, setHintAsk] = useState(false)
+  const [hintBusy, setHintBusy] = useState(false)
 
   useEffect(() => {
     api.practiceTask(Number(id))
@@ -39,6 +41,19 @@ export default function PracticeTaskPage() {
   const locked = submission?.status === 'accepted'
 
   const manual = Boolean(task.checks?.manual)
+  const openHint = async () => {
+    setHintBusy(true)
+    try {
+      const result = await api.practiceHint(task.id)
+      setData({ ...data, task: { ...task, ...result.task } })
+      setHintAsk(false)
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setHintBusy(false)
+    }
+  }
+
   const runCheck = async () => {
     setChecking(true)
     setConfirm(false)
@@ -97,7 +112,27 @@ export default function PracticeTaskPage() {
         <h1>{task.title}</h1>
         <p className="task-text">{task.description}</p>
         <SubmissionBadge submission={submission} />
-        {task.hint && <p className="hint"><strong>Подсказка (видит только учитель):</strong> {task.hint}</p>}
+        {user.is_staff && task.hint && <p className="hint"><strong>Подсказка (видит только учитель):</strong> {task.hint}</p>}
+        {!user.is_staff && task.hint && (
+          <div className="hint-box">
+            <strong>💡 Подсказка</strong>
+            <p>{task.hint}</p>
+            {task.hint_used && !locked && <small className="muted">Подсказка открыта: оценка за это задание — не выше 4.</small>}
+          </div>
+        )}
+        {!user.is_staff && user.is_authenticated && data.unlocked && task.has_hint && !task.hint && (
+          hintAsk ? (
+            <div className="hint-box ask">
+              <span>{locked ? 'Задание уже принято, подсказка ни на что не повлияет.' : 'Если открыть подсказку, максимальная оценка за задание станет 4 вместо 5. Открыть?'}</span>
+              <div className="hero-actions">
+                <button className="ghost-button small" onClick={openHint} disabled={hintBusy}>{hintBusy ? 'Открываем…' : 'Да, показать'}</button>
+                <button className="ghost-button small" onClick={() => setHintAsk(false)}>Нет, попробую сам</button>
+              </div>
+            </div>
+          ) : (
+            <button className="hint-button" onClick={() => setHintAsk(true)}>💡 Застрял? Показать подсказку</button>
+          )
+        )}
         {task.answer && <pre className="question-code">{task.answer}</pre>}
       </section>
 

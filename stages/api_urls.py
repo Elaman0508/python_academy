@@ -1,11 +1,13 @@
 from django.urls import path
 
-from . import api, arena, classroom
+from . import api, arena, classroom, projects, telegram
 
 urlpatterns = [
     path("bootstrap/", api.bootstrap, name="api_bootstrap"),
     path("auth/login/", api.auth_login, name="api_login"),
     path("auth/register/", api.auth_register, name="api_register"),
+    path("auth/telegram/", telegram.telegram_auth, name="api_telegram_auth"),
+    path("profile/telegram/", telegram.telegram_settings, name="api_telegram_settings"),
     path("profile/", api.update_profile, name="api_profile"),
     path("profile/avatar/", api.update_avatar, name="api_profile_avatar"),
     path("avatars/<str:key>/", api.avatar, name="api_avatar"),
@@ -24,6 +26,12 @@ urlpatterns = [
     path("students/<int:user_id>/", arena.student_profile, name="api_student_profile"),
     path("practice/", classroom.practice_overview, name="api_practice"),
     path("practice/<int:task_id>/", classroom.practice_task, name="api_practice_task"),
+    path("practice/<int:task_id>/hint/", classroom.practice_hint, name="api_practice_hint"),
+    path("project/", projects.my_project, name="api_project"),
+    path("projects/", projects.gallery, name="api_gallery"),
+    path("projects/<int:project_id>/like/", projects.project_like, name="api_project_like"),
+    path("admin/projects/", projects.admin_projects, name="api_admin_projects"),
+    path("admin/projects/<int:project_id>/", projects.admin_project_grade, name="api_admin_project_grade"),
     path("admin/practice/", classroom.admin_practice, name="api_admin_practice"),
     path("admin/practice/<int:submission_id>/", classroom.admin_practice_grade, name="api_admin_practice_grade"),
     path("announcements/", classroom.announcements, name="api_announcements"),

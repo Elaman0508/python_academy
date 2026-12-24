@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../App'
+import TelegramBlock from '../components/TelegramBlock'
 
 export default function LoginPage() {
   const { login } = useApp()
@@ -55,6 +56,7 @@ export default function LoginPage() {
             {loading ? 'Входим…' : 'Войти'}
           </button>
         </form>
+        <TelegramBlock />
         <div className="login-hint">
           Нет аккаунта? <Link to="/register">Зарегистрироваться</Link>
         </div>

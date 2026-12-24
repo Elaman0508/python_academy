@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useApp } from '../App'
+import TelegramBlock from '../components/TelegramBlock'
 
 export default function RegisterPage() {
   const { register } = useApp()
@@ -98,6 +99,7 @@ export default function RegisterPage() {
             {loading ? 'Создаём…' : 'Зарегистрироваться'}
           </button>
         </form>
+        <TelegramBlock />
         <div className="login-hint">
           Пароль — минимум 8 символов, не только цифры и не слишком простой.
           <br />

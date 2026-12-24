@@ -821,3 +821,162 @@ class ClassroomTests(TestCase):
         self.client.force_login(self.teacher)
         self.post("api_video_hide", [item["id"]])
         self.assertEqual(self.client.get(reverse("api_videos")).json()["items"], [])
+
+    def test_hint_caps_grade_at_four(self):
+        self.client.force_login(self.pupil)
+        task = self.client.get(reverse("api_practice_task", args=[self.task.pk])).json()["task"]
+        self.assertTrue(task["has_hint"])
+        self.assertNotIn("hint", task)
+        self.assertEqual(self.post("api_practice_hint", [self.locked.pk]).status_code, 403)
+        opened = self.post("api_practice_hint", [self.task.pk]).json()["task"]
+        self.assertTrue(opened["hint_used"])
+        self.assertEqual(opened["max_grade"], 4)
+        self.assertTrue(opened["hint"])
+        self.post("api_practice_task", [self.task.pk], {"code": "print('Привет')"})
+
+        self.client.force_login(self.teacher)
+        item = self.client.get(reverse("api_admin_practice")).json()["items"][0]
+        self.assertTrue(item["hint_used"])
+        url = "api_admin_practice_grade"
+        self.assertEqual(self.post(url, [item["id"]], {"status": "accepted", "grade": 5}).status_code, 400)
+        self.assertEqual(self.post(url, [item["id"]], {"status": "accepted", "grade": 4}).status_code, 200)
+        self.client.force_login(self.pupil)
+        self.assertEqual(self.client.get(reverse("api_bootstrap")).json()["gamification"]["xp"], 40)
+
+    def test_sending_work_keeps_the_streak(self):
+        self.client.force_login(self.pupil)
+        before = self.client.get(reverse("api_bootstrap")).json()["gamification"]
+        self.assertEqual((before["streak"], before["active_today"], len(before["week"])), (0, False, 7))
+        self.post("api_practice_task", [self.task.pk], {"code": "print(1)"})
+        after = self.client.get(reverse("api_bootstrap")).json()["gamification"]
+        self.assertEqual((after["streak"], after["best_streak"], after["active_today"]), (1, 1, True))
+        self.assertEqual(after["xp"], 0)
+
+    def test_final_project_gallery_and_likes(self):
+        body = {"title": "Камень, ножницы, бумага", "description": "Игра с компьютером до трёх побед.",
+                "code": "print('игра')", "sample_input": "камень"}
+        self.client.force_login(self.pupil)
+        self.assertFalse(self.client.get(reverse("api_project")).json()["unlocked"])
+        self.assertEqual(self.post("api_project", body=body).status_code, 403)
+        StudentProgress.objects.create(user=self.pupil, passed=list(range(1, 13)), best={})
+        self.assertEqual(self.post("api_project", body={**body, "description": "мало"}).status_code, 400)
+        project = self.post("api_project", body=body).json()["project"]
+        self.assertEqual(project["status"], "submitted")
+        self.assertEqual(self.client.get(reverse("api_gallery")).json()["items"], [])
+
+        self.client.force_login(self.teacher)
+        self.assertEqual(self.client.get(reverse("api_bootstrap")).json()["practice"]["pending"], 1)
+        queue = self.client.get(reverse("api_admin_projects")).json()
+        self.assertEqual(queue["counts"]["submitted"], 1)
+        self.post("api_admin_project_grade", [project["id"]], {"status": "accepted", "grade": 5})
+
+        self.client.force_login(self.pupil)
+        self.assertEqual(self.client.get(reverse("api_bootstrap")).json()["gamification"]["xp"], 200)
+        self.assertEqual(self.post("api_project", body=body).status_code, 409)
+        self.assertEqual(self.post("api_project_like", [project["id"]]).status_code, 400)
+        self.client.force_login(self.teacher)
+        self.assertEqual(self.post("api_project_like", [project["id"]]).json(), {"likes": 1, "liked": True})
+        shown = self.client.get(reverse("api_gallery")).json()["items"][0]
+        self.assertEqual((shown["likes"], shown["liked"], shown["title"]), (1, True, body["title"]))
+        self.assertNotIn("teacher_comment", shown)
+        self.assertEqual(self.post("api_project_like", [project["id"]]).json()["liked"], False)
+
+
+import hashlib
+import hmac
+import time
+from unittest import mock
+
+from django.test import override_settings
+
+from .models import Profile
+
+BOT_TOKEN = "123456:TEST-token-for-tests"
+
+
+def signed(token=BOT_TOKEN, **fields):
+    data = {"id": 777, "first_name": "Аза", "username": "aza_kg", "auth_date": int(time.time()), **fields}
+    check = "\n".join(f"{key}={data[key]}" for key in sorted(data))
+    secret = hashlib.sha256(token.encode()).digest()
+    data["hash"] = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
+    return data
+
+
+@override_settings(TELEGRAM_BOT_TOKEN=BOT_TOKEN, TELEGRAM_BOT_USERNAME="academy_test_bot")
+class TelegramTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed_stages", "--reset", verbosity=0)
+
+    def post(self, name, body=None, args=None):
+        return self.client.post(
+            reverse(name, args=args or []), data=json.dumps(body or {}), content_type="application/json"
+        )
+
+    def test_forged_and_old_logins_are_rejected(self):
+        self.assertEqual(self.post("api_telegram_auth", signed(token="999:other")).status_code, 400)
+        self.assertEqual(self.post("api_telegram_auth", {**signed(), "first_name": "Хакер"}).status_code, 400)
+        old = signed(auth_date=int(time.time()) - 3 * 24 * 3600)
+        self.assertEqual(self.post("api_telegram_auth", old).status_code, 400)
+        self.assertFalse(get_user_model().objects.exists())
+
+    @mock.patch("stages.telegram.api_call")
+    def test_sign_up_link_and_notify_on_grade(self, api_call):
+        boot = self.client.get(reverse("api_bootstrap")).json()
+        self.assertEqual(boot["telegram_bot"], "academy_test_bot")
+        created = self.post("api_telegram_auth", signed())
+        self.assertEqual(created.status_code, 201)
+        user = get_user_model().objects.get(profile__telegram_id=777)
+        self.assertEqual((user.username, user.first_name), ("aza_kg", "Аза"))
+        self.assertFalse(user.has_usable_password())
+        me = self.client.get(reverse("api_bootstrap")).json()["user"]
+        self.assertEqual(me["telegram"], {"linked": True, "username": "aza_kg", "notify": True})
+        # Without a password the account cannot drop Telegram, but may set a password.
+        self.assertEqual(self.client.delete(reverse("api_telegram_settings")).status_code, 400)
+        self.assertEqual(self.post("api_change_password", {"new_password": "Fresh-pass-2024"}).status_code, 200)
+
+        self.client.logout()
+        again = self.post("api_telegram_auth", signed())
+        self.assertEqual(again.status_code, 200)
+        self.assertEqual(get_user_model().objects.count(), 1)
+
+        other = get_user_model().objects.create_user(username="other", password="strong-pass-123")
+        self.client.force_login(other)
+        self.assertEqual(self.post("api_telegram_auth", signed()).status_code, 409)
+
+        user.refresh_from_db()
+        self.client.force_login(user)
+        self.post("api_lang", {"lang": "ky"})
+        task = StageAssignment.objects.filter(stage__order=1).order_by("order").first()
+        sent = self.post("api_practice_task", {"code": "print(1)"}, [task.pk])
+        self.assertEqual(sent.status_code, 200, sent.content)
+        teacher = get_user_model().objects.create_user(username="t", password="strong-pass-123", is_staff=True)
+        self.client.force_login(teacher)
+        submission = PracticeSubmission.objects.get(user=user)
+        api_call.reset_mock()
+        self.post("api_admin_practice_grade", {"status": "accepted", "grade": 5, "teacher_comment": "Жакшы"}, [submission.pk])
+        method, payload = api_call.call_args.args
+        self.assertEqual((method, payload["chat_id"]), ("sendMessage", 777))
+        self.assertIn("Баа: 5", payload["text"])
+        self.assertIn("Жакшы", payload["text"])
+
+        self.client.force_login(user)
+        self.post("api_telegram_settings", {"notify": False})
+        api_call.reset_mock()
+        self.client.force_login(teacher)
+        self.post("api_admin_practice_grade", {"status": "returned", "teacher_comment": "ещё"}, [submission.pk])
+        api_call.assert_not_called()
+        self.client.force_login(user)
+        self.assertEqual(self.client.delete(reverse("api_telegram_settings")).status_code, 200)
+        self.assertIsNone(Profile.objects.get(user=user).telegram_id)
+
+    @mock.patch("stages.telegram.api_call", side_effect=OSError("network down"))
+    def test_grading_works_when_telegram_is_down(self, _):
+        pupil = get_user_model().objects.create_user(username="p", password="strong-pass-123")
+        Profile.objects.create(user=pupil, telegram_id=1)
+        task = StageAssignment.objects.filter(stage__order=1).first()
+        item = PracticeSubmission.objects.create(user=pupil, assignment=task, code="print(1)")
+        teacher = get_user_model().objects.create_user(username="t", password="strong-pass-123", is_staff=True)
+        self.client.force_login(teacher)
+        response = self.post("api_admin_practice_grade", {"status": "accepted", "grade": 4}, [item.pk])
+        self.assertEqual(response.status_code, 200)

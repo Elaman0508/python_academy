@@ -5,7 +5,7 @@ from django.utils import timezone
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 
-from .models import DailyAnswer, Duel, PracticeSubmission, StageResult, StudentProgress
+from .models import DailyAnswer, Duel, FinalProject, PracticeSubmission, StageResult, StudentProgress
 
 XP_PER_CORRECT = 10
 XP_PER_SCORE_POINT = 1
@@ -19,6 +19,8 @@ XP_DUEL_WIN = 50
 XP_DUEL_DRAW = 25
 # Practice tasks accepted by the teacher, by grade.
 XP_PRACTICE = {3: 20, 4: 40, 5: 60}
+# The final project accepted by the teacher, by grade.
+XP_PROJECT = {3: 100, 4: 150, 5: 200}
 
 # Game-style ranks: every rank has three divisions (III → II → I), one per level.
 RANKS = [
@@ -90,6 +92,16 @@ def level_name(level):
     return rank_for(level)["title"]
 
 
+def streak_week(items, days=7):
+    """Which of the last `days` days (oldest first) had any activity."""
+    active = {timezone.localdate(value(item, "created_at")) for item in items}
+    today = timezone.localdate()
+    return [
+        {"date": (today - timedelta(days=offset)).isoformat(), "active": today - timedelta(days=offset) in active}
+        for offset in range(days - 1, -1, -1)
+    ]
+
+
 def best_streak(items):
     dates = sorted({timezone.localdate(value(item, "created_at")) for item in items})
     best = run = 0
@@ -108,6 +120,18 @@ def collect_activity(user_ids):
     """Bonus XP events (daily question, duels) and counters per user id."""
     events = {uid: [] for uid in user_ids}
     stats = {uid: {"daily_correct": 0, "duels": 0, "duel_wins": 0, "practice": 0} for uid in user_ids}
+    # Zero-XP events only keep the day streak going: training tests and sending work.
+    for row in StageResult.objects.filter(user_id__in=user_ids, is_practice=True).values("user_id", "created_at"):
+        events[row["user_id"]].append({"created_at": row["created_at"], "xp": 0})
+    for row in PracticeSubmission.objects.filter(user_id__in=user_ids).values("user_id", "created_at", "submitted_at"):
+        for moment in {row["created_at"], row["submitted_at"]}:
+            events[row["user_id"]].append({"created_at": moment, "xp": 0})
+    for row in FinalProject.objects.filter(user_id__in=user_ids).values(
+        "user_id", "status", "grade", "submitted_at", "graded_at"
+    ):
+        events[row["user_id"]].append({"created_at": row["submitted_at"], "xp": 0})
+        if row["status"] == "accepted" and row["graded_at"]:
+            events[row["user_id"]].append({"created_at": row["graded_at"], "xp": XP_PROJECT.get(row["grade"], 0)})
     for row in PracticeSubmission.objects.filter(user_id__in=user_ids, status="accepted").values(
         "user_id", "grade", "graded_at"
     ):
@@ -281,6 +305,9 @@ def summarize_user(user, passed_count=None):
         "xp_to_next": XP_PER_LEVEL,
         "level_progress": 0,
         "streak": 0,
+        "best_streak": 0,
+        "active_today": False,
+        "week": streak_week([]),
         "rank": rank_for(1),
         "badges": calculate_badges([], 0, 0),
     }
@@ -297,6 +324,7 @@ def summarize_user(user, passed_count=None):
     level = xp // XP_PER_LEVEL + 1
     level_xp = xp % XP_PER_LEVEL
     streak = calculate_streak(results + bonus)
+    week = streak_week(results + bonus)
     return {
         "xp": xp,
         "level": level,
@@ -305,6 +333,9 @@ def summarize_user(user, passed_count=None):
         "xp_to_next": XP_PER_LEVEL,
         "level_progress": round(level_xp / XP_PER_LEVEL * 100),
         "streak": streak,
+        "best_streak": max(streak, best_streak(results + bonus)),
+        "active_today": week[-1]["active"],
+        "week": week,
         "rank": rank_for(level),
         "next_rank": rank_for(level + 1)["title"],
         "badges": calculate_badges(results, streak, passed_count, stats[user.pk], results + bonus),

@@ -8,6 +8,10 @@ import type {
   AdminStudentResponse,
   Attempt,
   AdminPracticeResponse,
+  AdminProjectsResponse,
+  FinalProject,
+  MyProjectResponse,
+  PracticeTask,
   Announcement,
   Bootstrap,
   CertificateResponse,
@@ -95,6 +99,19 @@ export const api = {
   practiceTask: (id: number) => request<PracticeTaskResponse>(`/api/practice/${id}/`),
   submitPractice: (id: number, code: string, note: string) =>
     post<PracticeTaskResponse>(`/api/practice/${id}/`, { code, note }),
+  practiceHint: (id: number) => post<{ task: PracticeTask }>(`/api/practice/${id}/hint/`),
+  myProject: () => request<MyProjectResponse>('/api/project/'),
+  sendProject: (body: { title: string; description: string; code: string; sample_input: string }) =>
+    post<MyProjectResponse>('/api/project/', body),
+  gallery: () => request<{ items: FinalProject[] }>('/api/projects/'),
+  likeProject: (id: number) => post<{ likes: number; liked: boolean }>(`/api/projects/${id}/like/`),
+  adminProjects: (status: string) => request<AdminProjectsResponse>(`/api/admin/projects/?status=${status}`),
+  gradeProject: (id: number, body: { status: string; grade?: number; teacher_comment: string }) =>
+    post<{ item: FinalProject }>(`/api/admin/projects/${id}/`, body),
+  telegramAuth: (data: Record<string, unknown>) =>
+    post<{ user: User; created: boolean }>('/api/auth/telegram/', data),
+  telegramNotify: (notify: boolean) => post<{ user: User }>('/api/profile/telegram/', { notify }),
+  telegramUnlink: () => request<{ user: User }>('/api/profile/telegram/', { method: 'DELETE' }),
   adminPractice: (status: string) =>
     request<AdminPracticeResponse>(`/api/admin/practice/?status=${status}`),
   gradePractice: (id: number, body: { status: string; grade?: number; teacher_comment: string }) =>

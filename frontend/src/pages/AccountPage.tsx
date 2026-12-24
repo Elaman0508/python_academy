@@ -3,6 +3,8 @@ import { Link, Navigate } from 'react-router-dom'
 import { api } from '../api'
 import { useApp } from '../App'
 import Avatar from '../components/Avatar'
+import StreakCard from '../components/StreakCard'
+import TelegramLogin from '../components/TelegramLogin'
 
 const AVATAR_SIZE = 256
 
@@ -149,7 +151,58 @@ function ProfileForm() {
   )
 }
 
+function TelegramSection() {
+  const { user, telegramBot, telegramLogin, refresh } = useApp()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const telegram = user.telegram ?? { linked: false, username: '', notify: false }
+
+  const run = async (action: () => Promise<unknown>) => {
+    setBusy(true)
+    setError('')
+    try {
+      await action()
+      await refresh()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="panel profile-card telegram-card">
+      <h2>Telegram</h2>
+      {telegram.linked ? (
+        <>
+          <p className="muted">
+            {telegram.username
+              ? `Привязан: @${telegram.username}. Через него можно входить на сайт.`
+              : 'Telegram привязан. Через него можно входить на сайт.'}
+          </p>
+          <label className="check-row">
+            <input type="checkbox" checked={telegram.notify} disabled={busy}
+              onChange={(event) => run(() => api.telegramNotify(event.target.checked))} />
+            Присылать оценки и ответы учителя в Telegram
+          </label>
+          <button className="ghost-button small" disabled={busy} onClick={() => run(api.telegramUnlink)}>Отвязать Telegram</button>
+        </>
+      ) : telegramBot ? (
+        <>
+          <p className="muted">Привяжите Telegram: бот пришлёт сообщение, когда учитель проверит вашу работу. И входить можно будет в одно нажатие.</p>
+          <TelegramLogin bot={telegramBot} onAuth={(data) => run(() => telegramLogin(data))} />
+        </>
+      ) : (
+        <p className="muted">Вход и уведомления через Telegram скоро появятся.</p>
+      )}
+      {error && <div className="inline-error">{error}</div>}
+    </section>
+  )
+}
+
 function PasswordForm() {
+  const { user, refresh } = useApp()
+  const hasPassword = user.has_password !== false
   const [oldPassword, setOldPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [newPassword2, setNewPassword2] = useState('')
@@ -172,6 +225,7 @@ function PasswordForm() {
       setNewPassword('')
       setNewPassword2('')
       setDone(true)
+      if (!hasPassword) await refresh()
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -181,10 +235,12 @@ function PasswordForm() {
 
   return (
     <form onSubmit={submit}>
-      <label>
-        Текущий пароль
-        <input type="password" value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} autoComplete="current-password" required />
-      </label>
+      {hasPassword && (
+        <label>
+          Текущий пароль
+          <input type="password" value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} autoComplete="current-password" required />
+        </label>
+      )}
       <label>
         Новый пароль
         <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" minLength={8} required />
@@ -196,14 +252,14 @@ function PasswordForm() {
       {error && <div className="inline-error">{error}</div>}
       {done && <div className="inline-success">Пароль изменён.</div>}
       <button className="ghost-button full" disabled={loading}>
-        {loading ? 'Сохраняем…' : 'Сменить пароль'}
+        {loading ? 'Сохраняем…' : hasPassword ? 'Сменить пароль' : 'Задать пароль'}
       </button>
     </form>
   )
 }
 
 export default function AccountPage() {
-  const { user } = useApp()
+  const { user, gamification } = useApp()
   if (!user.is_authenticated) return <Navigate to="/login" replace />
 
   return (
@@ -215,6 +271,7 @@ export default function AccountPage() {
         </div>
         {user.id && <Link to={`/students/${user.id}`} className="ghost-button">Мой публичный профиль →</Link>}
       </section>
+      {!user.is_staff && <StreakCard gamification={gamification} />}
       <div className="profile-grid">
         <section className="panel profile-card">
           <PhotoSection />
@@ -222,9 +279,14 @@ export default function AccountPage() {
         </section>
         <section className="panel profile-card">
           <h2>Пароль</h2>
-          <p className="muted">Если учитель выдал вам временный пароль, замените его на свой.</p>
+          <p className="muted">
+            {user.has_password === false
+              ? 'Вы вошли через Telegram. Задайте пароль, чтобы входить и по логину.'
+              : 'Если учитель выдал вам временный пароль, замените его на свой.'}
+          </p>
           <PasswordForm />
         </section>
+        <TelegramSection />
       </div>
     </div>
   )

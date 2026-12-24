@@ -13,19 +13,31 @@ from .analytics import avatar_url_for
 from .api import auth_required, json_body, local, staff_required
 from .gamification import XP_PRACTICE, summarize_user
 from .i18n import get_stage_lang
-from .models import Announcement, PracticeSubmission, Stage, StageAssignment, StageResult, VideoLesson
+from . import telegram
+from .models import (
+    Announcement,
+    FinalProject,
+    PracticeHint,
+    PracticeSubmission,
+    Stage,
+    StageAssignment,
+    StageResult,
+    VideoLesson,
+)
 from .utils import get_progress, is_unlocked
 
 CODE_MAX_LENGTH = 10000
 NOTE_MAX_LENGTH = 500
 SUBMISSIONS_PER_HOUR = 30
 PROJECT_FROM_ORDER = 6  # tasks 6+ of a stage are bigger mini-projects
+HINT_MAX_GRADE = 4  # opening the hint makes 5 impossible for that task
 
 
-def serialize_submission(item, with_code=True):
+def serialize_submission(item, with_code=True, hint_used=False):
     if item is None:
         return None
     payload = {
+        "hint_used": hint_used,
         "id": item.pk,
         "status": item.status,
         "status_label": item.get_status_display(),
@@ -42,7 +54,7 @@ def serialize_submission(item, with_code=True):
     return payload
 
 
-def serialize_task(task, lang, submission=None, staff=False):
+def serialize_task(task, lang, submission=None, staff=False, hint_used=False):
     payload = {
         "id": task.pk,
         "order": task.order,
@@ -50,8 +62,13 @@ def serialize_task(task, lang, submission=None, staff=False):
         "description": local(task, "description", lang),
         "is_project": task.order >= PROJECT_FROM_ORDER,
         "checks": task.checks or {},
-        "submission": serialize_submission(submission),
+        "submission": serialize_submission(submission, hint_used=hint_used),
+        "has_hint": bool(task.hint_ru),
+        "hint_used": hint_used,
+        "max_grade": HINT_MAX_GRADE if hint_used else 5,
     }
+    if hint_used:
+        payload["hint"] = local(task, "hint", lang)
     if staff:
         payload["hint"] = local(task, "hint", lang)
         payload["answer"] = local(task, "answer", lang)
@@ -67,15 +84,17 @@ def practice_overview(request):
     stages = list(Stage.objects.filter(is_active=True).order_by("order").prefetch_related("assignments"))
     progress = get_progress(request, len(stages))
     mine = {}
+    hinted = set()
     if request.user.is_authenticated:
         mine = {
             item.assignment_id: item
             for item in PracticeSubmission.objects.filter(user=request.user)
         }
+        hinted = set(PracticeHint.objects.filter(user=request.user).values_list("assignment_id", flat=True))
     groups = []
     for stage in stages:
         tasks = [
-            serialize_task(task, lang, mine.get(task.pk), request.user.is_staff)
+            serialize_task(task, lang, mine.get(task.pk), request.user.is_staff, task.pk in hinted)
             for task in stage.assignments.all()
         ]
         groups.append({
@@ -105,8 +124,10 @@ def practice_task(request, task_id):
     total = Stage.objects.filter(is_active=True).count()
     unlocked = bool(is_unlocked(get_progress(request, total), task.stage.order))
     submission = None
+    hint_used = False
     if request.user.is_authenticated:
         submission = PracticeSubmission.objects.filter(user=request.user, assignment=task).first()
+        hint_used = PracticeHint.objects.filter(user=request.user, assignment=task).exists()
 
     if request.method == "POST":
         if not request.user.is_authenticated:
@@ -139,23 +160,53 @@ def practice_task(request, task_id):
             submission.attempts += 1
             submission.submitted_at = now
             submission.save()
+        telegram.notify_staff(
+            "new_work",
+            student=request.user.get_full_name() or request.user.username,
+            title=task.title_ru,
+            path="/admin/practice",
+        )
 
     return JsonResponse({
-        "task": serialize_task(task, lang, submission, request.user.is_staff),
+        "task": serialize_task(task, lang, submission, request.user.is_staff, hint_used),
         "stage": {"order": task.stage.order, "slug": task.stage.slug, "title": local(task.stage, "title", lang)},
         "unlocked": unlocked,
     })
+
+
+@require_http_methods(["POST"])
+@auth_required
+def practice_hint(request, task_id):
+    """Show the hint; from now on the best grade for this task is 4."""
+    lang = get_stage_lang(request)
+    task = get_object_or_404(StageAssignment.objects.select_related("stage"), pk=task_id, stage__is_active=True)
+    total = Stage.objects.filter(is_active=True).count()
+    if not is_unlocked(get_progress(request, total), task.stage.order):
+        return JsonResponse({"error": "Сначала откройте этот этап"}, status=403)
+    if not task.hint_ru:
+        return JsonResponse({"error": "У этого задания нет подсказки"}, status=404)
+    submission = PracticeSubmission.objects.filter(user=request.user, assignment=task).first()
+    accepted = submission is not None and submission.status == "accepted"
+    if not accepted:
+        PracticeHint.objects.get_or_create(user=request.user, assignment=task)
+    hint_used = PracticeHint.objects.filter(user=request.user, assignment=task).exists()
+    task_payload = serialize_task(task, lang, submission, request.user.is_staff, hint_used)
+    task_payload["hint"] = local(task, "hint", lang)
+    return JsonResponse({"task": task_payload})
 
 
 def practice_counts(user):
     if not user.is_authenticated:
         return {"pending": 0, "returned": 0}
     if user.is_staff:
-        return {"pending": PracticeSubmission.objects.filter(status="submitted").count(), "returned": 0}
-    return {
-        "pending": 0,
-        "returned": PracticeSubmission.objects.filter(user=user, status="returned").count(),
-    }
+        return {
+            "pending": PracticeSubmission.objects.filter(status="submitted").count()
+            + FinalProject.objects.filter(status="submitted").count(),
+            "returned": 0,
+        }
+    returned = PracticeSubmission.objects.filter(user=user, status="returned").count()
+    returned += FinalProject.objects.filter(user=user, status="returned").count()
+    return {"pending": 0, "returned": returned}
 
 
 # -------------------------------------------------------------------- teacher
@@ -170,34 +221,40 @@ def admin_practice(request):
     if status in ("submitted", "accepted", "returned"):
         items = items.filter(status=status)
     rows = []
-    for item in items.order_by("submitted_at" if status == "submitted" else "-submitted_at")[:100]:
+    listed = list(items.order_by("submitted_at" if status == "submitted" else "-submitted_at")[:100])
+    hinted = set(
+        PracticeHint.objects.filter(
+            user_id__in={item.user_id for item in listed},
+            assignment_id__in={item.assignment_id for item in listed},
+        ).values_list("user_id", "assignment_id")
+    )
+    for item in listed:
         user = item.user
+        hint_used = (item.user_id, item.assignment_id) in hinted
         rows.append({
-            **serialize_submission(item),
+            **serialize_submission(item, hint_used=hint_used),
             "student": {
                 "id": user.pk,
                 "display_name": user.get_full_name() or user.username,
                 "username": user.username,
                 "avatar_url": avatar_url_for(user),
             },
-            "task": serialize_task(item.assignment, lang, staff=True),
+            "task": serialize_task(item.assignment, lang, staff=True, hint_used=hint_used),
             "stage": {"order": item.assignment.stage.order, "title": local(item.assignment.stage, "title", lang)},
         })
     counts = {
         key: PracticeSubmission.objects.filter(status=key).count()
         for key in ("submitted", "accepted", "returned")
     }
-    return JsonResponse({"items": rows, "counts": counts, "status": status})
+    projects_pending = FinalProject.objects.filter(status="submitted").count()
+    return JsonResponse({"items": rows, "counts": counts, "status": status, "projects_pending": projects_pending})
 
 
-@require_http_methods(["POST"])
-@staff_required
-def admin_practice_grade(request, submission_id):
-    item = get_object_or_404(PracticeSubmission, pk=submission_id)
-    data = json_body(request) or {}
+def parse_grade(data, max_grade=5):
+    """Return (status, grade, comment, error) for a teacher's verdict."""
     status = data.get("status")
     if status not in ("accepted", "returned"):
-        return JsonResponse({"error": "Выберите: принять или вернуть на доработку"}, status=400)
+        return None, None, "", "Выберите: принять или вернуть на доработку"
     comment = str(data.get("teacher_comment", "")).strip()[:2000]
     grade = None
     if status == "accepted":
@@ -206,15 +263,38 @@ def admin_practice_grade(request, submission_id):
         except (TypeError, ValueError):
             grade = None
         if grade not in (3, 4, 5):
-            return JsonResponse({"error": "Поставьте оценку 3, 4 или 5"}, status=400)
+            return status, None, comment, "Поставьте оценку 3, 4 или 5"
+        if grade > max_grade:
+            return status, None, comment, f"Ученик открыл подсказку: оценка не выше {max_grade}"
     elif not comment:
-        return JsonResponse({"error": "Напишите, что нужно исправить"}, status=400)
+        return status, None, comment, "Напишите, что нужно исправить"
+    return status, grade, comment, None
+
+
+@require_http_methods(["POST"])
+@staff_required
+def admin_practice_grade(request, submission_id):
+    item = get_object_or_404(PracticeSubmission.objects.select_related("assignment"), pk=submission_id)
+    hint_used = PracticeHint.objects.filter(user_id=item.user_id, assignment_id=item.assignment_id).exists()
+    status, grade, comment, error = parse_grade(json_body(request) or {}, HINT_MAX_GRADE if hint_used else 5)
+    if error:
+        return JsonResponse({"error": error}, status=400)
     item.status = status
     item.grade = grade
     item.teacher_comment = comment
     item.graded_at = timezone.now()
     item.save(update_fields=["status", "grade", "teacher_comment", "graded_at"])
-    return JsonResponse({"item": serialize_submission(item)})
+    title = item.assignment.title_ky if telegram_lang(item.user) == "ky" and item.assignment.title_ky else item.assignment.title_ru
+    telegram.send(
+        item.user, status, title=title, grade=grade or "", comment=comment,
+        path=f"/practice/{item.assignment_id}",
+    )
+    return JsonResponse({"item": serialize_submission(item, hint_used=hint_used)})
+
+
+def telegram_lang(user):
+    profile = getattr(user, "profile", None)
+    return profile.lang if profile else "ru"
 
 
 # --------------------------------------------------------------- announcements

@@ -12,6 +12,8 @@ import {
 import { api } from '../api'
 import AchievementGrid from '../components/AchievementGrid'
 import WeakTopicsPanel from '../components/WeakTopicsPanel'
+import StreakCard from '../components/StreakCard'
+import { useApp } from '../App'
 import type { ProgressResponse, WeakTopic } from '../types'
 import { dateLocale } from '../i18n'
 
@@ -19,6 +21,7 @@ export default function ProgressPage() {
   const [data, setData] = useState<ProgressResponse | null>(null)
   const [error, setError] = useState('')
   const navigate = useNavigate()
+  const { user } = useApp()
 
   useEffect(() => {
     api.progress().then(setData).catch((err) => setError(err.message))
@@ -85,6 +88,8 @@ export default function ProgressPage() {
           <small>дней подряд</small>
         </div>
       </div>
+
+      {user.is_authenticated && <StreakCard gamification={gamification} />}
 
       <Link to="/certificate" className={`panel certificate-banner${stats.passed >= stats.total ? ' ready' : ''}`}>
         <strong>{stats.passed >= stats.total ? 'Сертификат готов — скачайте PDF' : 'Сертификат об окончании курса'}</strong>

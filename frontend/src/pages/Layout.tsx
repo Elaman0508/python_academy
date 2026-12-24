@@ -9,6 +9,8 @@ const crumbs: [string, string][] = [
   ['/admin/practice', 'Проверка работ'],
   ['/practice', 'Практика'],
   ['/videos', 'Видеоуроки'],
+  ['/project', 'Итоговый проект'],
+  ['/gallery', 'Галерея проектов'],
   ['/certificate', 'Сертификат'],
   ['/admin', 'Аналитика'],
   ['/progress', 'Прогресс'],
@@ -32,6 +34,7 @@ const nav = [
   { to: '/videos', label: 'Видеоуроки', hint: 'Смотреть уроки' },
   { to: '/progress', label: 'Мой прогресс', hint: 'Статистика' },
   { to: '/practice', label: 'Практика', hint: 'Задания с проверкой' },
+  { to: '/gallery', label: 'Галерея проектов', hint: 'Итоговые работы' },
   { to: '/leaderboard', label: 'Рейтинг', hint: 'Лучшие ученики' },
   { to: '/duels', label: 'Дуэли', hint: 'Сразись с одноклассником' },
   { to: '/exam', label: 'Экзамен', hint: 'Билеты для устного экзамена' },
@@ -183,7 +186,7 @@ export default function Layout() {
             </span>
             <span className="xp-badge">{gamification.xp} XP</span>
             {gamification.streak > 0 && (
-              <span className="streak-badge">серия {gamification.streak} дн.</span>
+              <span className="streak-badge" title="Дней подряд">🔥 {gamification.streak}</span>
             )}
             {user.is_authenticated ? (
               <Link to="/account" title="Мой профиль">

@@ -170,3 +170,9 @@ LOGOUT_REDIRECT_URL = '/'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Telegram: sign in with the Login Widget and get notified when work is graded.
+# Create a bot with @BotFather, then set its domain there with /setdomain.
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_BOT_USERNAME = os.getenv("TELEGRAM_BOT_USERNAME", "").lstrip("@")
+SITE_URL = os.getenv("SITE_URL", "https://python-academy-six.vercel.app").rstrip("/")
